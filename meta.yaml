@@ -50,10 +50,9 @@ test:
     - epmt
   commands:
     - epmt --help
-    # epmt check verifies papiex/SLURM/perf_event which are unavailable in the
     - epmt -V
     - export site_pkgs=$(python3 -c 'import site; print(site.getsitepackages()[0]);')
-    - epmt -vv check || echo "epmt check predictably failed (GUARDED)"
+    - epmt -vv check
     - pytest -v ${site_pkgs}/epmt/test/test_anysh.py
     - pytest -v ${site_pkgs}/epmt/test/test_check.py || echo "unit test test_check failed (GUARDED)"
     - pytest -v ${site_pkgs}/epmt/test/test_cmds.py
