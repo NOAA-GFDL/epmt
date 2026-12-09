@@ -6,6 +6,7 @@ from os.path import dirname
 import sys
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
+from epmt.orm.sqlalchemy.general import sqlalchemy_db_url
 
 from alembic import context
 
@@ -51,7 +52,7 @@ def run_migrations_offline():
     url = config.get_main_option("sqlalchemy.url")
     # added 'render_as_batch' to allow alter for sqlite
     context.configure(
-        url=url,
+        url=sqlalchemy_db_url(url),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -73,6 +74,7 @@ def run_migrations_online():
         config.get_section(config.config_ini_section),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        url=sqlalchemy_db_url(db_url),
     )
 
     with connectable.connect() as connection:
