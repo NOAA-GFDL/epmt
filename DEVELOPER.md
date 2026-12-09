@@ -109,8 +109,9 @@ has different dependencies:
 - **Collection** requires Python 2.6 or higher, and compiled [`papiex`](https://github.com/noaa-gfdl/papiex)
 libraries for process tagging
 - **Submission** requires Python packages for SQL and database interactions (`sqlalchemy`, `sqlite`, `postgres`)
-- **Analysis** requires `jupyter`, `iPython`, and additionally [`epmt-dash`](https://github.com/noaa-gfdl/epmt-dash)
-and `plotly` for dashboard-style analytics
+- **Analysis** can use independently launched Jupyter notebooks or the separate
+[`epmt-dash`](https://github.com/noaa-gfdl/epmt-dash) project for dashboard-style analytics.
+EPMT does not launch or bundle the dashboard.
 
 ### The First Mode, Data Collection
 
@@ -502,7 +503,7 @@ run.
 |---|---|---|
 | `docker_build_test.yml` | `push` to `main`, `pull_request` | Full build + test pipeline; restores cached artifacts before building |
 | `slurm_image_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Builds the `slurm-cluster` Docker image from source and saves it to cache |
-| `weekly_tarball_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Compiles `papiex` and downloads `epmt-dash`, then saves both to cache |
+| `weekly_tarball_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Compiles `papiex` and saves it to cache |
 | `build_and_test_epmt.yml` | `push` to `main`, `pull_request` | Source-tree unit tests (no Docker) |
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -520,7 +521,6 @@ build.
 | `papiex` compiled tarball | `PAPIEX_VERSION` +<br/>`OS_TARGET` | Bump `PAPIEX_VERSION` in `docker_build_test.yml`,<br/>`weekly_tarball_build.yml`, and `Makefile` | Version-gated; relies on papiex using<br/>immutable release tags |
 | `test-release` Docker image | `OS_TARGET` + `PYTHON_VERSION` +<br/>`SQLITE_VERSION` +<br/>`hashFiles(Dockerfile, requirements.txt.py3)` +<br/>`github.sha` | Always rebuilds (by design) —<br/>`restore-keys` prefix reuses<br/>unchanged early layers via<br/>`--cache-from` | Image content changes<br/>every commit; layer reuse<br/>keeps it fast |
 | `slurm-cluster` Docker image | `IMAGE_TAG` +<br/>`SLURM_TAG` +<br/>`SLURM_CLUSTER_TAG` | Bump any of the three version<br/>variables in `docker_build_test.yml`<br/>and `slurm_image_build.yml` | Version-string based; upstream<br/>tag mutations without a version<br/>bump won't invalidate |
-| `epmt-dash` UI directory | `EPMT_DASH_SRC_BRANCH` | Change `EPMT_DASH_SRC_BRANCH`<br/>in `docker_build_test.yml`,<br/>`weekly_tarball_build.yml`,<br/>and `Makefile` | Branch-name based; new commits<br/>to same branch don't invalidate —<br/>weekly workflow bounds staleness<br/>to ≤1 week |
 <!-- markdownlint-enable MD013 MD033 MD060 -->
 
 ### Cache Invalidation Gap vs. `make`
@@ -534,9 +534,6 @@ hashes instead, so:
 - `papiex` and `slurm-cluster` require a deliberate version bump in the
   workflow env block to trigger a rebuild. Remote source changes without a
   version bump go undetected until the next weekly build.
-- `epmt-dash` requires either a branch rename or waiting for the weekly
-  build. The weekly `weekly_tarball_build.yml` workflow always fetches fresh
-  content, bounding maximum staleness to one week.
 
 ### Forcing a Rebuild
 
@@ -548,7 +545,6 @@ and update the `Makefile` to match:
 # docker_build_test.yml  (and weekly_tarball_build.yml)
 env:
   PAPIEX_VERSION: "2.3.16"          # bump to force papiex rebuild
-  EPMT_DASH_SRC_BRANCH: "new-branch" # change to force epmt-dash rebuild
   IMAGE_TAG: "25.05.4"              # bump to force slurm-cluster rebuild
 ```
 

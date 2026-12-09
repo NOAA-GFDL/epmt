@@ -51,8 +51,8 @@ jobs:
         run: |
           pip install src/
 
-      - name: run pylint on epmt module, ignoring ui (epmt-dash)
+      - name: run pylint on epmt module
         run: |
-          pylint --rcfile pylintrc --ignore-paths src/epmt/ui src/epmt
+          pylint --rcfile pylintrc src/epmt
 
 

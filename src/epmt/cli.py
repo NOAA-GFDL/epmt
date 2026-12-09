@@ -265,12 +265,6 @@ def main():
         foreground=False, post_process=False,
         no_analyze=False, retire=False)
 
-    # Gui PARSER
-    subparser.add_parser(
-        'gui',
-        help="Run the EPMT dashboard GUI",
-        description="gui a web-based dashboard accessible at: http://localhost:8050")
-
     # Drop PARSER
     drop_parser = subparser.add_parser(
         'drop',

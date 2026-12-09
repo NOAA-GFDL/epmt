@@ -42,13 +42,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ui = [ # Dash-based web UI
-    "dash",
-    "dash-bootstrap-components",
-    "dash-daq",
-    "dash-table",
-]
-
 docs = [ # Documentation generation
     "livereload",
     "mkdocs",
@@ -67,7 +60,7 @@ build = [ # pyinstaller build reqs
 ]
 
 all = [ # Shorthand: install everything (mirrors the old flat dependency list)
-    "epmt[ui,docs,devtest,build]",
+    "epmt[docs,devtest,build]",
 ]
 
 [project.scripts]

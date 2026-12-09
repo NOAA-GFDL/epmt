@@ -48,12 +48,6 @@ dependencies:
   - conda-forge::pylint
   - pip
   
-#  # --- ui extras -------------------------------------------------- (NOT TESTED)
-#  - conda-forge::dash
-#  - conda-forge::dash_bootstrap_components
-#  - conda-forge::dash_daq
-#  - conda-forge::dash_table
-
 #  # --- docs extras -------------------------------------------------- (NOT TESTED)
 #  - conda-forge::livereload
 #  - conda-forge::mkdocs

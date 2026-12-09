@@ -76,36 +76,9 @@ jobs:
       DOCKER_RUN_OPTS: "--rm"
       # Tarball source identifiers — update these to invalidate their caches.
       PAPIEX_VERSION: "2.3.16"
-      EPMT_DASH_SRC_BRANCH: "main"
 
     steps:
       - uses: actions/checkout@v7
-
-      # ── epmt-dash ─────────────────────────────────────────────────────────
-      # Downloads the epmt-dash UI tarball from GitHub and extracts it to
-      # src/epmt/ui.  Always fetched fresh here to verify the URL is still
-      # reachable; the resulting directory is cached for docker_build_test.
-      #
-      # Cache invalidation: update EPMT_DASH_SRC_BRANCH in the env section
-      # above (and in the Makefile) when a different branch is needed.
-      - name: Build epmt-dash
-        run: make --debug OS_TARGET=${OS_TARGET} epmt-dash
-
-      - name: Verify epmt-dash directory exists
-        run: |
-          if [ ! -d "src/epmt/ui" ]; then
-            echo "::error::src/epmt/ui not found after epmt-dash build."
-            exit 1
-          fi
-          echo "src/epmt/ui exists."
-
-      # Save src/epmt/ui so docker_build_test can restore it and skip
-      # the download+extraction entirely (make sees the target satisfied).
-      - name: Cache epmt-dash
-        uses: actions/cache/save@v5
-        with:
-          path: src/epmt/ui
-          key: epmt-dash-${{ env.EPMT_DASH_SRC_BRANCH }}
 
       # ── papiex ────────────────────────────────────────────────────────────
       # Downloads papiex source and compiles it inside a Docker container,
@@ -150,7 +123,6 @@ jobs:
     env:
       OS_TARGET: "rocky-8"
       PAPIEX_VERSION: "2.3.16"
-      EPMT_DASH_SRC_BRANCH: "main"
       # Build environment versions — must match Makefile and build_and_test_epmt.yml
       PYTHON_VERSION: "3.10.20"  # updated from 3.9.25 (drop EOL Python 3.9)
       SQLITE_VERSION: "3490100"
@@ -166,26 +138,6 @@ jobs:
             findutils perl python3 procps-ng bind-utils tcsh tcl git \
             zlib-devel bzip2-devel readline-devel sqlite-devel openssl-devel \
             xz-devel libffi-devel
-
-      # ── epmt-dash (container-path cache) ────────────────────────────
-      # Same content as the build-tarballs job above, but saved from a
-      # container context so build_and_test_epmt can restore it.
-      - name: Build epmt-dash
-        run: make epmt-dash
-
-      - name: Verify epmt-dash directory exists
-        run: |
-          if [ ! -d "src/epmt/ui" ]; then
-            echo "::error::src/epmt/ui not found after epmt-dash build."
-            exit 1
-          fi
-          echo "src/epmt/ui exists."
-
-      - name: Cache epmt-dash (container path)
-        uses: actions/cache/save@v5
-        with:
-          path: src/epmt/ui
-          key: epmt-dash-${{ env.EPMT_DASH_SRC_BRANCH }}
 
       # ── papiex (OUTSIDE_DOCKER) ────────────────────────────────────
       - name: Build papiex-dist (OUTSIDE_DOCKER)

@@ -25,9 +25,9 @@ DOCKER_BUILD:=docker build -f
 #DOCKER_BUILD:=docker build --no-cache -f
 #DOCKER_BUILD:=docker -D build --no-cache -f
 
-# minimal-metrics epmt project url. contains epmt, epmt-dash, and papiex srcs
+# minimal-metrics epmt project url. contains epmt and papiex srcs
 MM_SRC_URL_BASE=https://gitlab.com/minimal-metrics-llc/epmt
-# NOAA-GFDL github url. contains epmt, epmt-dash, and papiex srcs
+# NOAA-GFDL github url. contains epmt and papiex srcs
 NOAAGFDL_SRC_URL_BASE=https://github.com/noaa-gfdl
 
 # papiex details
@@ -48,12 +48,6 @@ EPMT_PYTHON_FULL_RELEASE=epmt-$(EPMT_VERSION).tar.gz
 EPMT_INSTALL_PATH=/opt/minimalmetrics
 EPMT_INSTALL_PREFIX=$(EPMT_INSTALL_PATH)/epmt-$(EPMT_VERSION)/epmt-install
 
-# <root>/src/epmt/ui submodule details
-EPMT_DASH_SRC_BRANCH=main
-EPMT_DASH_SRC_TARBALL=epmt-dash-$(EPMT_DASH_SRC_BRANCH).tar.gz
-EPMT_DASH_SRC_URL=$(NOAAGFDL_SRC_URL_BASE)/epmt-dash/archive/$(EPMT_DASH_SRC_BRANCH).tar.gz
-EPMT_DASH_SRC=src/epmt/ui
-
 ## other details
 #PYINSTALLER_DIST_DIR=epmt-install # does this make sense???
 
@@ -65,11 +59,10 @@ PWD=$(shell pwd)
 	epmt-build compile build lint \\
 	install-py3-conda install-py3-pyenv install-deps \\
 	dist python-dist dist-test docker-dist docker-dist-test \\
-	epmt-dash \\
 	papiex-dist \\
 	epmt-full-release check-release \\
 	release \\
-	clean-extra clean-all clean distclean dashclean dockerclean papiexclean \\
+	clean-extra clean-all clean distclean dockerclean papiexclean \\
 	check check-epmt-check check-integration-tests check-unittests
 
 # general
@@ -109,8 +102,7 @@ install-deps:
 	@echo "(install-deps) whoami: $(shell whoami)"
 	set -e ; \
 	pip3 install --upgrade pip ; \
-	pip3 install -r requirements.txt.py3 ; \
-	pip3 install -r $(EPMT_DASH_SRC)/requirements-ui.txt.py3 ;
+	pip3 install -r requirements.txt.py3 ;
 
 # This target runs pyinstaller, outputs a tarball with epmt + all dependencies included
 $(EPMT_RELEASE) dist:
@@ -229,37 +221,6 @@ docker-dist-test:
 	--volume=$(PWD):$(PWD) \
 	-w $(PWD) $(OS_TARGET)-epmt-build:$(EPMT_VERSION) \
 	make --debug OS_TARGET=$(OS_TARGET) dist-test
-
-
-# ----------- EPMT_DASH THINGS ---------- #
-epmt-dash: $(EPMT_DASH_SRC)
-	@echo "(epmt-dash) whoami: $(shell whoami)"
-
-$(EPMT_DASH_SRC): $(EPMT_DASH_SRC_TARBALL)
-	@echo "(EPMT_DASH_SRC) whoami: $(shell whoami)"
-	@echo " ------ GRAB EPMT-DASH SUBMODULE (UI) ------- "
-	@echo   "EPMT_DASH_SRC_TARBALL = ${EPMT_DASH_SRC_TARBALL}"
-	@echo   "EPMT_DASH_SRC_BRANCH  = ${EPMT_DASH_SRC_BRANCH}"
-	@echo   "EPMT_DASH_SRC_URL     = ${EPMT_DASH_SRC_URL}"
-	@echo
-	@echo
-	echo "untarring ${EPMT_DASH_SRC_TARBALL}" ; \
-	tar zxf $(EPMT_DASH_SRC_TARBALL) ; \
-	mv `tar ztf ${EPMT_DASH_SRC_TARBALL} | head -1` $(EPMT_DASH_SRC) ; \
-	echo "top-level dir contents of EPMT_DASH_SRC=${EPMT_DASH_SRC}..." ; \
-	ls $(EPMT_DASH_SRC) ; \
-	echo "making symbolic link to epmt/ui/docs/index.md" ; \
-	cd epmtdocs/docs && \
-	ln -s ../../$(EPMT_DASH_SRC)/docs/index.md index.md || \
-	echo "symbolic link creation failed. but it's OK." ; \
-	cd -
-
-$(EPMT_DASH_SRC_TARBALL):
-	@echo "(EPMT_DASH_SRC_TARBALL) whoami: $(shell whoami)"
-	echo "grabbing epmt-dash via curl" ; \
-	curl -L --fail --retry 3 --retry-delay 5 -o $(EPMT_DASH_SRC_TARBALL) $(EPMT_DASH_SRC_URL) ; \
-	ls $(EPMT_DASH_SRC_TARBALL) ; \
-# ----------- \end EPMT_DASH THINGS ---------- #
 
 
 # ----------- PAPIEX THINGS ---------- #
@@ -393,10 +354,6 @@ release:
 	$(MAKE) clean-all
 	@echo
 	@echo
-	@echo " ------ MAKE : epmt-dash / DASH ------- "
-	$(MAKE) epmt-dash
-	@echo
-	@echo
 	@echo " ------ MAKE : papiex-dist / PAPIEX ------- "
 	$(MAKE) papiex-dist
 	@echo
@@ -422,7 +379,7 @@ release:
 
 
 # ----------- CLEANING ---------- #
-clean-extra: clean-all papiexclean dashclean
+clean-extra: clean-all papiexclean
 	@echo "(clean-extra) whoami: $(shell whoami)"
 
 clean-all: clean distclean dockerclean 
@@ -431,18 +388,12 @@ clean-all: clean distclean dockerclean
 clean:
 	@echo "(clean) whoami: $(shell whoami)"
 	- find . -type f \( -name "core" -or -name "*~" -or -name "*.pyc" -or -name "epmt.log" \) -exec rm -f {} \;
-	- rm -rf $(EPMT_DASH_SRC)/__pycache__ __pycache__ build epmt-install epmt-install-tests .venv374
+	- rm -rf __pycache__ build epmt-install epmt-install-tests .venv374
 
 distclean:
 	@echo "(distclean) whoami: $(shell whoami)"
 	- rm -f settings.py $(EPMT_RELEASE) test-$(EPMT_RELEASE) $(EPMT_FULL_RELEASE) src/dist/*
 	- rm -rf epmtdocs/site 
-
-dashclean:
-	@echo "(dashclean) whoami: $(shell whoami)"
-	- rm -rf $(EPMT_DASH_SRC)
-	- rm -f $(EPMT_DASH_SRC_TARBALL)
-	- rm -f epmtdocs/docs/index.md
 
 dockerclean:
 	@echo "(dockerclean) whoami: $(shell whoami)"
