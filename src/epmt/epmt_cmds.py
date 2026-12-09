@@ -1832,41 +1832,6 @@ def epmt_entrypoint(args):
                      limit = args.limit )
         return 0
 
-    if args.command == 'gui':
-        logger.info('//CALL// \\begin epmt gui //CALL//')
-        from threading import Thread
-
-        # for Dash interface, optional soft-dependency of epmt.ui
-        # this triggers postprocessing, why?  callbacks?
-        logger.info('//IMPORT// import epmt.ui.init_app //IMPORT//')
-        from epmt.ui import init_app # pylint: disable=import-error,import-outside-toplevel,no-name-in-module
-
-        # Here app == dash.Dash
-        logger.info('//IMPORT// import epmt.ui.app //IMPORT//')
-        from epmt.ui import app # pylint: disable=import-error,import-outside-toplevel,no-name-in-module
-
-        # Bug in pyinstaller does not import the idna encoding #TODO double check this
-        import encodings.idna
-
-        logger.info('//CALL// init_app() //CALL//')
-        init_app()
-
-        ## logger.info('//CALL// app.run_server //CALL//')
-        #ui = Thread(target=app.run_server, kwargs={'port':8050, 'host':'0.0.0.0'})
-
-        logger.info('//CALL// app.run //CALL//')
-        ui = Thread(target=app.run, kwargs={'port': 8050, 'host': '0.0.0.0'})
-        ui.start()
-
-        # for Static Webserver
-        # logger.info('//IMPORT// import epmt.serve_static.app //IMPORT//')
-        # from epmt.serve_static import app as docsapp
-        # logger.info('//CALL// docsapp.run //CALL//')
-        # docs = Thread(target=docsapp.run, kwargs={'port':8080, 'host':'0.0.0.0'})
-        # docs.start()
-
-        return 0
-
     if args.command == 'retire':
         from epmt.epmt_cmd_retire import epmt_retire
         epmt_retire(skip_unprocessed=args.skip_unproc,

@@ -14,10 +14,6 @@ hidden.append('sqlalchemy.ext.baked')
 # pyod, pca
 hidden.extend(['sklearn.neighbors._quad_tree','sklearn.tree._utils','sklearn.utils', 'sklearn.utils._cython_blas', 'sklearn.utils.arrayfuncs'])
 
-hidden.append('epmt.ui.graphing')
-hidden.append('epmt.ui.components')
-hidden.append('epmt.ui')
-
 print("Hidden modules: ",hidden)
 
 #exclude = ['settings','matplotlib']
@@ -29,33 +25,20 @@ alembic_migration_files = glob(os.path.join('migrations/versions', "*.py")) + gl
 for f in alembic_migration_files:
     alembic_extras.append((f, '.'))
 
-# Move web components into root
-dash_resources = []
-files = glob('src/epmt/ui/components/*.py')
-for f in files:
-    dash_resources.append((f, '.'))
-
-# Move Web assets into subdirectory
-files = glob('src/epmt/ui/assets/*')
-for f in files:
-    dash_resources.append((f, './assets/'))
-
 # Make sure 'test' assets get copied in as well
+test_resources = []
 files = glob('src/epmt/test/*')
 for f in files:
-    dash_resources.append((f, './test/'))
-
-#dash_extra_datas = collect_data_files('dash_html_components') + collect_data_files('dash_core_components') + collect_data_files('dash_daq') + collect_data_files('dash_table') + collect_data_files('dash_bootstrap_components')
+    test_resources.append((f, './test/'))
 
 plotly_extra_datas = collect_data_files('plotly.graph_objects') + collect_data_files('plotly.express') + collect_data_files('plotly.figure_factory')
 
-extra_datas = alembic_extras + dash_resources + plotly_extra_datas
+extra_datas = alembic_extras + test_resources + plotly_extra_datas
 
 print("Extra data: ",extra_datas)
 
-# see we add the ui directory to 
-a = Analysis(['epmt','src/epmt/ui/index.py'],
-             pathex=['./src/epmt/ui'],
+a = Analysis(['epmt'],
+             pathex=[],
              binaries=[],
              datas=extra_datas,
              hiddenimports=hidden,

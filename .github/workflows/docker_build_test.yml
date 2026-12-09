@@ -43,7 +43,6 @@ jobs:
       SQLITE_YEAR: "2025"
       # Tarball source identifiers — must match Makefile and weekly_tarball_build.yml
       PAPIEX_VERSION: "2.3.16"
-      EPMT_DASH_SRC_BRANCH: "main"
 
     steps:
       - uses: actions/checkout@v7
@@ -100,30 +99,6 @@ jobs:
 
       - name: Clean all
         run: make --debug OS_TARGET=${OS_TARGET} clean-all
-
-      # ── epmt-dash tarball: cached across runs ──────────────────────────────
-      # Cache key: branch name.  Update EPMT_DASH_SRC_BRANCH (env + Makefile)
-      # to invalidate.  The weekly_tarball_build workflow pre-warms this cache
-      # every Monday; the build below is a fallback for cache misses.
-      # clean-all does not remove src/epmt/ui, so a restored cache survives it.
-      - name: Check Cache for epmt-dash
-        id: cache-epmt-dash
-        uses: actions/cache@v5
-        with:
-          path: src/epmt/ui
-          key: epmt-dash-${{ env.EPMT_DASH_SRC_BRANCH }}
-
-      - name: Build epmt-dash
-        if: steps.cache-epmt-dash.outputs.cache-hit != 'true'
-        run: make --debug OS_TARGET=${OS_TARGET} epmt-dash
-
-      - name: Verify epmt-dash directory exists
-        run: |
-          if [ ! -d "src/epmt/ui" ]; then
-            echo "::error::src/epmt/ui not found after epmt-dash step."
-            exit 1
-          fi
-          echo "src/epmt/ui exists."
 
       # ── papiex tarball: cached across runs ────────────────────────────────
       # Cache key: version + OS target.  Update PAPIEX_VERSION (env + Makefile)

@@ -28,12 +28,6 @@ SQLAlchemy==1.4.54
 pylint
 pytest
 
-# -- ui --------------------------------------------------------------------
-dash
-dash-bootstrap-components
-dash-daq
-dash-table
-
 # -- docs ------------------------------------------------------------------
 livereload
 mkdocs
