@@ -14,9 +14,7 @@ can also be used to analyze data in independently launched Jupyter notebooks.
 [![spell check](https://github.com/NOAA-GFDL/epmt/actions/workflows/spell_check.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/spell_check.yml)
 
 <!-- markdownlint-disable MD013 -->
-| Workflow                  | Python 3.14 |
-| ------------------------- | ----------- |
-| **create_test_conda_env** | [![3.14](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml?query=branch%3Amain+python-version%3A3.14) |
+**create_test_conda_env (Python 3.14):** [![3.14](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml?query=branch%3Amain+python-version%3A3.14)
 
 | Workflow                | SQLite                                                                                                                                                                                                                  | PostgreSQL                                                                                                                                                                                                                  |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
