@@ -28,19 +28,6 @@ SQLAlchemy==1.4.54
 pylint
 pytest
 
-# -- notebook --------------------------------------------------------------
-ipykernel
-ipython
-ipywidgets
-jupyter
-jupyter-client
-jupyter-console
-jupyter-core
-jupyter-server<2
-notebook<7
-jupyterlab<4
-qtconsole
-
 # -- ui --------------------------------------------------------------------
 dash
 dash-bootstrap-components

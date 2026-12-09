@@ -354,32 +354,9 @@ $ epmt submit
 
 ### The Third Mode, Data Analysis and Visualization
 
-`epmt` uses an `IPython` notebook data analytics environment. Starting the
-Jupyter notebook is easy from the `epmt notebook` command:
-
-```bash
-$ epmt notebook
-[I 15:39:24.236 NotebookApp] Serving notebooks from local directory: /home/chris/Documents/playground/MM/build/epmt
-[I 15:39:24.236 NotebookApp] The Jupyter Notebook is running at:
-[I 15:39:24.236 NotebookApp] http://localhost:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-[I 15:39:24.236 NotebookApp]  or http://127.0.0.1:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-[I 15:39:24.236 NotebookApp] Use Control-C to stop this server and shut down all kernels (twice to skip confirmation).
-[C 15:39:24.263 NotebookApp] 
-    
-    To access the notebook, open this file in a browser:
-        file:///home/chris/.local/share/jupyter/runtime/nbserver-18690-open.html
-    Or copy and paste one of these URLs:
-        http://localhost:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-     or http://127.0.0.1:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-```
-
-The notebook command supports passing parameters to jupyter, such as host IP
-for sharing access with machines on the local network, notebook token, and
-notebook password:
-
-```bash
-epmt notebook -- --ip 0.0.0.0 --NotebookApp.token='thisisatoken' --NotebookApp.password='hereisasupersecurepassword'
-```
+EPMT's Python API can be used in independently launched Jupyter notebooks.
+EPMT does not launch notebook servers or kernels; see the
+[Jupyter documentation](https://docs.jupyter.org/en/latest/running.html) for launch instructions.
 
 ## Debugging
 

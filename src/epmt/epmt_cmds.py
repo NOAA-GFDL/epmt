@@ -2006,9 +2006,5 @@ def epmt_entrypoint(args):
         from epmt.epmt_cmd_list import epmt_list
         return not epmt_list(args.epmt_cmd_args)
 
-    if args.command == 'notebook':
-        from epmt.epmt_cmd_notebook import epmt_notebook
-        return not epmt_notebook(args.epmt_cmd_args)
-
     logger.error("Unknown command, %s. See -h for options.", args.command)
     return 1
