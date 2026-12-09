@@ -166,9 +166,7 @@ gsmput
 GTIDS
 hbos
 hereisasupersecurepassword
-hiddenimports
 HISTSIZE
-hookspath
 hostnames
 HOSTTYPE
 hsmget
@@ -304,7 +302,6 @@ NNODES
 noaa
 NOAAGFDL
 noarch
-noarchive
 noconfirm
 NODEID
 NODELIST
@@ -357,7 +354,6 @@ PAPIEX
 papiexclean
 parseable
 parso
-pathex
 pdsbspm
 perc
 perfevent
