@@ -208,7 +208,7 @@ The above Csh job is equivalent to the below sequence using a prolog and
 epilog, ***with the exception of the trailing submit statement.***
 
 ```bash
-$ SLURM_TASK_SCRIPT_DIR=${EPMT_PREFIX}/epmt-install/slurm
+$ SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
 $ srun -n1 \\
     --task-prolog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh \\
     --task-epilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
@@ -216,10 +216,10 @@ $ sleep 1
 ```
 
 For this job to work using `sbatch`, make the following modifications in
-`slurm.conf`, substituting the appropriate path for `$EPMT_PREFIX`:
+`slurm.conf`, substituting the appropriate checkout path:
 
 ```bash
-SLURM_TASK_SCRIPT_DIR=${EPMT_PREFIX}/epmt-install/slurm
+SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
 TaskProlog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh
 TaskEpilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
 ```

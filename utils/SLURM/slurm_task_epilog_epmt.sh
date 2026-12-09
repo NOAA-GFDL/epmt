@@ -5,8 +5,8 @@
 # See https://slurm.schedmd.com/prolog_epilog.html
 #
 
-# This is edited during install to correct path
-EPMT=/opt/epmt/epmt-install/epmt/epmt
+# Set this to the absolute path of the installed epmt command.
+EPMT=/path/to/environment/bin/epmt
 
 err_report() {
     echo "$0: Error at line $1" 

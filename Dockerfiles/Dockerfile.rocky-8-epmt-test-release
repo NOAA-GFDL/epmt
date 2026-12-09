@@ -64,27 +64,20 @@ RUN yum clean all
 RUN rm -rf /var/cache/yum
 
 ARG install_path
-ARG epmt_version
-ARG epmt_full_release
 ARG epmt_python_full_release
+ARG papiex_release
 
 WORKDIR ${install_path}_archive
-COPY ${epmt_full_release} .
 COPY src/dist/${epmt_python_full_release} .
-
+COPY ${papiex_release} .
 
 RUN python3 -m pip install ${epmt_python_full_release}
 
-RUN tar zxf ${epmt_python_full_release}  \
-    && mv epmt-${epmt_version}/papiex-epmt-install /usr/lib/python3.10/site-packages/
-#    && rm -rf *.tgz
-COPY utils/epmt-installer .
+RUN SITE_PACKAGES=$(python3 -c "import site; print(site.getsitepackages()[0])") \
+    && tar zxf ${papiex_release} -C ${SITE_PACKAGES} \
+    && rm -f ${epmt_python_full_release} ${papiex_release}
 
 WORKDIR ${install_path}
-RUN ls ${install_path}
-
-RUN echo -ne "\n\n" | ${install_path}_archive/epmt-installer ${install_path}_archive/EPMT*tgz
-RUN rm -f *.tgz epmt-installer
 
 ENV PATH="/usr/bin:${PATH}:/usr/local/bin:/usr/local/libexec"
 

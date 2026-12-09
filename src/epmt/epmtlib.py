@@ -1123,9 +1123,7 @@ def docs_module_index(mod, fmt=None):
 
 def get_install_root():
     '''
-    Returns the install root. This function is specifically written
-    to avoid os path functions so it can work under pyinstaller's
-    hacked environment. It uses rsplit:
+    Returns the install root. It uses rsplit:
 
     >>> '/abc/def/ghi.py'.rsplit('/',1)
     ['/abc/def', 'ghi.py']
