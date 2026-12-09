@@ -36,11 +36,6 @@ jobs:
 
       - name: Configure Conda
         run: |
-          echo "removing main and r channels from defaults"
-          conda config --remove channels defaults || true
-          conda config --remove channels main || true
-          conda config --remove channels r || true
-
           echo "setting strict channel priority"
           conda config --set channel_priority strict
 
