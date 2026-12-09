@@ -25,7 +25,6 @@ classifiers     = [
 # automatically by pip and should NOT be listed here.
 dependencies = [
     "alembic",
-    "Flask",
     "kneed",
     "numpy==1.26.4",
     "pandas==1.5.3",

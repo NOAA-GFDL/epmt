@@ -35,7 +35,7 @@ were not as ubiquitous as they are today. For full-featured build/installation a
 The `conda` installation is currently favored as a quick-start for new users.
 
 ```bash
-conda install noaa-gfdl::epmt
+conda install conda-forge::epmt
 ```
 
 ### From repo checkout
