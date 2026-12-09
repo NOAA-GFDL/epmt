@@ -238,7 +238,7 @@ check-release:
 	echo "" ; \
 	echo "" ; \
 	echo "" && echo "------ epmt -vv check ------" && epmt -vv check \
-	|| echo "epmt -vv check failure guard, keep going" ; \
+	|| exit $$? ; \
 	echo "" ; \
 	echo "" ; \
 	echo "" && echo "------ epmt -vv unittest ------" && epmt -vv unittest \

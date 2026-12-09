@@ -2,7 +2,11 @@
 
 ## epmt check
 
-Check will verify basic epmt configuration and functionality.
+Check reports the database, collection, performance-counter and staging
+capabilities of the current installation. Unavailable capabilities are reported
+with configuration guidance, not a nonzero exit status. An analysis-only install
+does not need papiex, but submission and analysis still need database access.
+Use `epmt -vv check` for technical diagnostics above the capability summary.
 
 ## epmt source
 

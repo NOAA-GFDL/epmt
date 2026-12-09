@@ -387,8 +387,9 @@ def main():
     # Check PARSER
     subparser.add_parser(
         'check',
-        help='Verify EPMT Installation',
-        description="Check will verify basic epmt configuration and functionality.")
+        help='Report EPMT installation capabilities',
+        description="Report available installation capabilities. Missing capabilities do not cause "
+        "a nonzero exit status. Use epmt -vv check for technical diagnostics.")
 
     # Delete PARSER
     delete_parser = subparser.add_parser(
