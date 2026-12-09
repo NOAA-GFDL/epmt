@@ -2,9 +2,8 @@
 
 `epmt` collects metadata and performance data about shell processes, down to individual threads in individual
 processes. Currently, `epmt` is particularly specialized for interfacing with Slurm batch jobs associated with
-earth modeling workflows, but is generalizable to other computational workflow contexts. It also offers
-entrypoints to analyzing your data by interfacing with `jupyter` for easy access to
-a notebook-style interface.
+earth modeling workflows, but is generalizable to other computational workflow contexts. Its Python API
+can also be used to analyze data in independently launched Jupyter notebooks.
 
 [![readthedocs](https://app.readthedocs.org/projects/epmt/badge/?version=latest&style=flat)](https://epmt.readthedocs.io/en/latest/)
 [![codecov](https://codecov.io/gh/NOAA-GFDL/epmt/branch/main/graph/badge.svg)](https://codecov.io/gh/NOAA-GFDL/epmt)

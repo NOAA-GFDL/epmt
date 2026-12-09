@@ -418,17 +418,6 @@ def main():
         help="Either keyword: jobs, unprocessed_jobs, unanalyzed_jobs, refmodels, procs/processes, "
         "thread_metrics, op_metrics, job_proc_tags or list job IDs to search for")
 
-    # Notebook PARSER
-    notebook_parser = subparser.add_parser(
-        'notebook',
-        help="Start iPython Notebook environment",
-        description="Perform programmatic, interactive analyses of EPMT data in iPython")
-    notebook_parser.add_argument(
-        'epmt_cmd_args',
-        default=[], nargs='*', metavar="notebook_args",
-        help="Arguments to ipython notebook, **must** be preceded with double dash followed by a space, "
-        "i.e. epmt notebook -- --ip 0.0.0.0 --allow-root, see epmt notebook -- --help for more info")
-
     # Explore PARSER (mostly GFDL-specific)
     exp_explore_parser = subparser.add_parser(
         'explore',

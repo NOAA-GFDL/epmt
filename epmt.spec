@@ -4,18 +4,9 @@ block_cipher = None
 
 from glob import glob
 import os.path
-from PyInstaller.utils.hooks import collect_submodules, collect_data_files
-from IPython import extensions as IPython_extensions
+from PyInstaller.utils.hooks import collect_data_files
 
-hidden = collect_submodules('notebook',filter=lambda name: name.endswith('handlers') and ".tests." not in name)
-uniq = set(hidden)
-hidden = list(uniq)
-# Without this, we get no tree view
-# not in python3 hidden.append('notebook.tree')
-# Whats a notebook without pandas
-hidden.append('pandas')
-# Required for IPython kernel
-hidden.append('ipykernel.datapub')
+hidden = ['pandas']
 # Required for migration migrations/versions/e703296695bf_create_processes_staging_table.py
 hidden.append('epmt.orm.sqlalchemy.custom_types')
 # Required for EPMT
@@ -32,13 +23,6 @@ print("Hidden modules: ",hidden)
 #exclude = ['settings','matplotlib']
 exclude = ['matplotlib']
 print("Excluded modules: ",exclude)
-
-ipe_extra_datas = []
-IPython_extensions_path = os.path.split(IPython_extensions.__file__)[0]
-files = glob(os.path.join(IPython_extensions_path,"*.py"))
-for f in files:
-    fn = "IPython/extensions/" + os.path.basename(f)
-    ipe_extra_datas.append((f, '.'))
 
 alembic_extras = []
 alembic_migration_files = glob(os.path.join('migrations/versions', "*.py")) + glob(os.path.join('migrations', "*.py")) 
@@ -65,8 +49,7 @@ for f in files:
 
 plotly_extra_datas = collect_data_files('plotly.graph_objects') + collect_data_files('plotly.express') + collect_data_files('plotly.figure_factory')
 
-#extra_datas = ipe_extra_datas + dash_extra_datas + alembic_extras + dash_resources + plotly_extra_datas + collect_data_files('parso')
-extra_datas = ipe_extra_datas + alembic_extras + dash_resources + plotly_extra_datas + collect_data_files('parso')
+extra_datas = alembic_extras + dash_resources + plotly_extra_datas
 
 print("Extra data: ",extra_datas)
 

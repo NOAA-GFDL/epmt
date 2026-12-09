@@ -42,20 +42,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-notebook = [ # Interactive notebook / IPython shell support
-    "ipykernel",
-    "ipython",
-    "ipywidgets",
-    "jupyter",
-    "jupyter-client",
-    "jupyter-console",
-    "jupyter-core",
-	"jupyter-server<2",
-    "notebook<7",
-	"jupyterlab<4",
-    "qtconsole",
-]
-
 ui = [ # Dash-based web UI
     "dash",
     "dash-bootstrap-components",
@@ -81,7 +67,7 @@ build = [ # pyinstaller build reqs
 ]
 
 all = [ # Shorthand: install everything (mirrors the old flat dependency list)
-    "epmt[notebook,ui,docs,devtest,build]",
+    "epmt[ui,docs,devtest,build]",
 ]
 
 [project.scripts]
