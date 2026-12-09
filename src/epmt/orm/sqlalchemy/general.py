@@ -8,6 +8,7 @@ from os import chdir, getcwd
 import threading
 
 from sqlalchemy import engine_from_config, text, inspect, MetaData, desc
+from sqlalchemy.engine import make_url
 from sqlalchemy import sql as sqla_sql
 from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
 from sqlalchemy.orm.query import Query
@@ -69,6 +70,14 @@ def db_session(func):
         return retval
     return wrapper
 
+def sqlalchemy_db_url(url):
+    """Keep the installed psycopg2 driver when SQLAlchemy changes its default."""
+    url = make_url(url)
+    if url.drivername == 'postgresql':
+        url = url.set(drivername='postgresql+psycopg2')
+    return url
+
+
 def _connect_engine():
     '''
     This is a low-level function, which is meant for internal use only.
@@ -76,7 +85,8 @@ def _connect_engine():
     global engine
     if engine is None:
         try:
-            engine = engine_from_config(settings.db_params, prefix='', future=True)
+            engine = engine_from_config(settings.db_params, prefix='', future=True,
+                                        url=sqlalchemy_db_url(settings.db_params['url']))
             thr_data.engine = engine
         except Exception as e:
             logger.error("create_engine from db_params failed")

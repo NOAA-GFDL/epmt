@@ -21,8 +21,7 @@ channels:
   - conda-forge
 
 dependencies:
-  # 3.10/3.11 supported; 3.9 is EOL; 3.12+ still requires validation (issue #105)
-  - python>=3.10,<3.12
+  - python>=3.11,<3.15
   - sqlite>=3.49           # epmt's DB layer requires SQLite >= 3.49
 
   # --- runtime dependencies (mirrors src/pyproject.toml) -----------------

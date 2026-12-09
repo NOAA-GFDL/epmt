@@ -64,6 +64,14 @@ class EPMTStat(unittest.TestCase):
         (passed, failed) = check_dist(np.random.randn(100), 'uniform')
         self.assertTrue(failed > passed)
 
+    def test_check_dist_location_scale(self):
+        from epmt.epmt_stat import check_dist
+        samples = np.random.default_rng(42).normal(size=100)
+        for distribution in ['norm', 'uniform']:
+            with self.subTest(distribution=distribution):
+                self.assertEqual(check_dist(samples, distribution),
+                                 check_dist(1000 + 10 * samples, distribution))
+
     def test_normalize(self):
         from epmt.epmt_stat import normalize
         x = np.array([[0.0, 10.0], [0.13216, 12.11837], [0.25379, 42.05027], [0.30874, 13.11784]])
@@ -75,7 +83,7 @@ class EPMTStat(unittest.TestCase):
         from epmt.epmt_stat import dframe_append_weighted_row
         df = pd.DataFrame([[1, 2, 2], [2, 3, 4]], columns=['A', 'B', 'C'])
         x1 = dframe_append_weighted_row(df, [1.5, 0.1])
-        self.assertEquals(x1.shape, (3, 3))
+        self.assertEqual(x1.shape, (3, 3))
         self.assertTrue(x1.iloc[0].astype('int64').equals(df.iloc[0]))
         self.assertTrue(x1.iloc[1].astype('int64').equals(df.iloc[1]))
         self.assertEqual(list(x1.iloc[-1].values), [1.7, 3.3, 3.4])

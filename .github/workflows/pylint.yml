@@ -30,6 +30,7 @@ jobs:
         with:
           activate-environment: epmt
           environment-file: environment.yaml
+          python-version: '3.14'
           auto-activate: false
           miniforge-version: latest
           conda-remove-defaults: true

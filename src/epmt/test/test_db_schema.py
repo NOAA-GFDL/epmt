@@ -24,6 +24,18 @@ def setUpModule():
 
 class EPMTDBSchema(unittest.TestCase):
 
+    def test_postgresql_driver(self):
+        db_params = {'url': 'postgresql://localhost/epmt'}
+        with patch.object(orm_general, 'engine', None), \
+                patch.object(orm_general.thr_data, 'engine', None, create=True), \
+                patch.object(settings, 'db_params', db_params):
+            engine = orm_general._connect_engine()
+            try:
+                self.assertEqual(engine.dialect.driver, 'psycopg2')
+                self.assertEqual(db_params['url'], 'postgresql://localhost/epmt')
+            finally:
+                engine.dispose()
+
     def test_mapper_lookup(self):
         mapper = orm_general.get_mapper(Process.__table__)
         self.assertIs(mapper.class_, Process)

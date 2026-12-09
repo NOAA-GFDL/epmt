@@ -46,7 +46,7 @@ jobs:
 
     env:
       # Build environment versions — must match Makefile and weekly_tarball_build.yml
-      PYTHON_VERSION: "3.10.20"  # updated from 3.9.25 (drop EOL Python 3.9)
+      PYTHON_VERSION: "3.14.11"
       SQLITE_VERSION: "3490100"
       SQLITE_YEAR: "2025"
       # Tarball source identifiers — must match Makefile and weekly_tarball_build.yml
@@ -83,12 +83,13 @@ jobs:
         uses: actions/cache@v5
         with:
           path: .cache/python-sqlite
-          key: python-sqlite-${{ env.PYTHON_VERSION }}-${{ env.SQLITE_VERSION }}-rocky8-v1
+          key: python-sqlite-${{ env.PYTHON_VERSION }}-${{ env.SQLITE_VERSION }}-rocky8-v2
 
       - name: Build SQLite from source
         if: steps.cache-python-sqlite.outputs.cache-hit != 'true'
         run: |
           mkdir -p $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64
+          mkdir -p $GITHUB_WORKSPACE/.cache/python-sqlite/usr/include
           cd /usr/src
           echo 'downloading sqlite3'
           curl -o sqlite-amalgamation-${{ env.SQLITE_VERSION }}.zip \
@@ -100,6 +101,8 @@ jobs:
             -DSQLITE_MAX_VARIABLE_NUMBER=9999 sqlite3.c \
             -o $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64/libsqlite3.so
           cp $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64/libsqlite3.so /usr/lib64/libsqlite3.so
+          cp sqlite3.h sqlite3ext.h $GITHUB_WORKSPACE/.cache/python-sqlite/usr/include/
+          cp sqlite3.h sqlite3ext.h /usr/include/
           ldconfig
 
       - name: Build Python from source
