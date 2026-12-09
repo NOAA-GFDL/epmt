@@ -3,6 +3,8 @@ EPMT commands module - main command interface for EPMT functionality.
 """
 
 from datetime import datetime
+from contextlib import redirect_stdout
+from io import StringIO
 from os import environ, makedirs, mkdir, path, getpid, remove, uname
 from socket import gethostname
 from subprocess import run
@@ -18,7 +20,7 @@ import fnmatch
 import pickle
 import time
 
-from logging import getLogger
+from logging import getLogger, StreamHandler
 
 from cpuinfo import get_cpu_info
 
@@ -321,7 +323,7 @@ def verify_stage_command():
         open(inp, 'a').close()
         run_shell_cmd(stage_cmd, inp, dest)
     except Exception as e:
-        print(str(e), file=stderr)
+        logger.error("Stage command failed: %s", e)
         PrintFail()
         if not path.exists(target):
             raise FileNotFoundError(f"could not create output in {dest}") from e
@@ -373,44 +375,56 @@ def verify_papiex():
 
 
 def epmt_check():
-    '''
-    epmt check CLI command
+    '''Report installation capabilities; unavailable features are not command failures.'''
+    checks = [
+        (verify_db_params, "Database access",
+         "submission and analysis need working database settings/connectivity"),
+        (verify_install_prefix, "Process/thread instrumentation libraries",
+         "papiex libraries are missing or settings.install_prefix needs adjustment"),
+        (verify_epmt_output_prefix, "Job data output directory",
+         "collection needs a writable settings.epmt_output_prefix"),
+        (verify_perf, "Kernel perf access policy",
+         "perf events may be restricted or unsupported on this host"),
+        (verify_papiex_options, "PAPI performance-event support",
+         "performance counters could not be verified; basic collection may still work"),
+        (verify_stage_command, "Job staging",
+         "check settings.stage_command and settings.stage_command_dest"),
+        (verify_papiex, "Process/thread data collection",
+         "collection needs working papiex libraries and output settings"),
+    ]
+    results = {}
+    diagnostics = StringIO()
+    diagnostic_handler = StreamHandler(diagnostics)
+    epmt_logger = getLogger('epmt')
+    saved_handlers = epmt_logger.handlers[:]
+    epmt_logger.handlers = [diagnostic_handler]
+    try:
+        with redirect_stdout(diagnostics):
+            for check, label, _reason in checks:
+                logger.debug('CHECKING %s()...', check.__name__)
+                if check is verify_papiex and not (
+                        results[verify_install_prefix] and results[verify_epmt_output_prefix]):
+                    logger.debug('Skipping collection test: libraries or output directory unavailable')
+                    results[check] = False
+                    continue
+                try:
+                    results[check] = check()
+                except OSError as error:
+                    logger.debug('%s unavailable: %s', label, error, exc_info=True)
+                    results[check] = False
+    finally:
+        epmt_logger.handlers = saved_handlers
+        diagnostic_handler.close()
 
-    Run all verification checks and return False if any required check fails.
-    verify_papiex_options is guarded — its failure is logged but does not
-    affect the return value (it requires hardware counter access unavailable
-    in most VM/container environments).
-    '''
-
-    retval = True
-
-    logger.warning('CHECKING verify_db_params()...')
-    retval = verify_db_params() and retval
-
-    logger.warning('CHECKING verify_install_prefix()...')
-    retval = verify_install_prefix() and retval
-
-    logger.warning('CHECKING verify_epmt_output_prefix()...')
-    retval = verify_epmt_output_prefix() and retval
-
-    logger.warning('CHECKING verify_perf()...')
-    retval = verify_perf() and retval
-
-    logger.warning('CHECKING verify_papiex_options()...')
-    verify_papiex_options_retval = verify_papiex_options()
-    #retval = verify_papiex_options_retval and retval
-    if not verify_papiex_options_retval:
-        logger.error('verify_papiex_options() failed, but passing on harmlessly (GUARDED)')
-    else:
-        logger.error('verify_papiex_options() passed, you are probably on PPAN')
-
-    logger.warning('CHECKING verify_stage_command()...')
-    retval = verify_stage_command() and retval
-
-    logger.warning('CHECKING verify_papiex()...')
-    retval = verify_papiex() and retval
-
-    return retval
+    logger.debug('Installation check diagnostics:\n%s', diagnostics.getvalue().rstrip())
+    print("EPMT installation capabilities:")
+    for check, label, reason in checks:
+        status = "available" if results[check] else "unavailable - " + reason
+        print(f"  {label}: {status}")
+    print("\nMissing collection features do not prevent analysis of existing data "
+          "when database access is available.")
+    print("Capability limits do not change the exit status. Use 'epmt -vv check' for technical diagnostics.")
+    return True
 
 
 
@@ -1857,7 +1871,8 @@ def epmt_entrypoint(args):
     if args.command == 'check':
         # fake a job id so that epmt_check doesn't fail because of a missing job id
         environ['SLURM_JOB_ID'] = '1'
-        return 0 if epmt_check() else 1
+        epmt_check()
+        return 0
 
     if args.command == 'daemon':
 
@@ -1959,9 +1974,6 @@ def epmt_entrypoint(args):
                                 ncpus=args.num_cpus,
                                 remove_on_success=args.remove,
                                 move_on_failure=args.move_away)
-
-    if args.command == 'check':
-        return not epmt_check()
 
     if args.command == 'delete':
         from epmt.epmt_cmd_delete import epmt_delete_jobs

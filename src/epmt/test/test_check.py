@@ -1,17 +1,17 @@
 """
 Tests for epmt_check verify functions.
 
-Each test maps to one verification function called by epmt_check().
-Tests assert a definite expected result; pytest.skip is used when
-environment preconditions (e.g. papiex libs installed) are not met.
-
-The sole exception is test_verify_papiex_options — see its inline
-comment for why it accepts either True or False.
+Verifier tests assert their environment-specific results. Capability-report
+tests check that unavailable features are explained without failing the command.
 """
 
 import os
+from argparse import Namespace
+from io import StringIO
+from logging import DEBUG, INFO, StreamHandler, getLogger
 import pytest
 
+import epmt.epmt_cmds as commands
 import epmt.epmt_settings as settings
 from epmt.orm import setup_db
 from epmt.epmt_cmds import ( verify_db_params, verify_install_prefix, verify_epmt_output_prefix, verify_perf,
@@ -57,8 +57,7 @@ def test_verify_papiex_options():
     # with --privileged and perf_event_paranoid=2.  On bare-metal HPC (PPAN),
     # this check passes.  Because the result depends on the hypervisor rather
     # than the software installation, we accept either True or False here.
-    # This is the ONLY test with such flexibility — the corresponding failure
-    # is guarded in epmt_check() and does not affect its return value.
+    # epmt_check reports this result as a capability, not a command failure.
     result = verify_papiex_options()
     if not result:
         pytest.xfail(
@@ -82,3 +81,93 @@ def test_verify_papiex(monkeypatch):
 def test_epmt_check(monkeypatch):
     monkeypatch.setenv('SLURM_JOB_ID', '1')
     assert epmt_check()
+
+
+CAPABILITY_CHECKS = (
+    'verify_db_params', 'verify_install_prefix', 'verify_epmt_output_prefix',
+    'verify_perf', 'verify_papiex_options', 'verify_stage_command', 'verify_papiex',
+)
+
+
+def _mock_capabilities(monkeypatch, available):
+    calls = []
+    for name in CAPABILITY_CHECKS:
+        def verify(name=name):
+            calls.append(name)
+            print(f"technical {name}")
+            commands.logger.warning("diagnostic %s", name)
+            return name in available
+        verify.__name__ = name
+        monkeypatch.setattr(commands, name, verify)
+    return calls
+
+
+@pytest.fixture
+def capability_logs(monkeypatch):
+    package_logger = getLogger('epmt')
+    stream = StringIO()
+    level = package_logger.level
+    monkeypatch.setattr(package_logger, 'handlers', [StreamHandler(stream)])
+    monkeypatch.setattr(package_logger, 'propagate', False)
+    package_logger.setLevel(INFO)
+    try:
+        yield package_logger, stream
+    finally:
+        package_logger.setLevel(level)
+
+
+class TestCheckCapabilities:
+    @pytest.mark.parametrize('available', [
+        (),
+        ('verify_db_params',),
+        tuple(check for check in CAPABILITY_CHECKS
+              if check not in ('verify_perf', 'verify_papiex_options')),
+        CAPABILITY_CHECKS,
+    ])
+    def test_capability_report(self, monkeypatch, capsys, capability_logs, available):
+        calls = _mock_capabilities(monkeypatch, available)
+        assert commands.epmt_check()
+        output = capsys.readouterr()
+        assert "EPMT installation capabilities:" in output.out
+        assert "Database access: " + (
+            "available" if 'verify_db_params' in available else "unavailable") in output.out
+        assert "Process/thread data collection: " + (
+            "available" if 'verify_papiex' in available else "unavailable") in output.out
+        assert "epmt -vv check" in output.out
+        assert "technical verify_" not in output.out + output.err
+        assert not capability_logs[1].getvalue()
+        assert ('verify_papiex' in calls) == (
+            'verify_install_prefix' in available and 'verify_epmt_output_prefix' in available)
+
+    def test_technical_diagnostics(self, monkeypatch, capsys, capability_logs):
+        _mock_capabilities(monkeypatch, CAPABILITY_CHECKS)
+        capability_logs[0].setLevel(DEBUG)
+        assert commands.epmt_check()
+        assert "CHECKING verify_db_params()" in capability_logs[1].getvalue()
+        assert "technical verify_db_params" in capability_logs[1].getvalue()
+        assert "diagnostic verify_db_params" in capability_logs[1].getvalue()
+        assert "EPMT installation capabilities:" in capsys.readouterr().out
+
+    def test_os_error_is_a_capability_limit(self, monkeypatch, capsys, capability_logs):
+        _mock_capabilities(monkeypatch, CAPABILITY_CHECKS)
+        def unavailable():
+            raise PermissionError("stage destination is not writable")
+        monkeypatch.setattr(commands, 'verify_stage_command', unavailable)
+        assert commands.epmt_check()
+        assert "Job staging: unavailable" in capsys.readouterr().out
+
+    def test_unexpected_error_propagates(self, monkeypatch, capability_logs):
+        def broken():
+            raise RuntimeError("unexpected verifier bug")
+        monkeypatch.setattr(commands, 'verify_db_params', broken)
+        handlers = capability_logs[0].handlers[:]
+        with pytest.raises(RuntimeError, match="unexpected verifier bug"):
+            commands.epmt_check()
+        assert capability_logs[0].handlers == handlers
+
+    def test_cli_status_with_no_capabilities(self, monkeypatch, capability_logs):
+        _mock_capabilities(monkeypatch, ())
+        monkeypatch.setattr(commands, 'epmt_logging_init', lambda *args, **kwargs: None)
+        monkeypatch.setattr(commands, 'init_settings', lambda _settings: None)
+        monkeypatch.setenv('SLURM_JOB_ID', 'test-check')
+        assert commands.epmt_entrypoint(Namespace(command='check', verbose=0)) == 0

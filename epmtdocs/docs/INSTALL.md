@@ -35,8 +35,11 @@ epmt -V
 epmt check
 ```
 
-`epmt check` reports missing native libraries, database configuration and kernel
-permissions. See the [developer guide](DEVELOPER.md) for configuration details.
+`epmt check` reports which database, collection, performance-counter and staging
+capabilities are available. Missing capabilities do not cause a nonzero exit
+status: for example, an analysis-only install does not need papiex. Database
+access is still needed for submission and analysis. Use `epmt -vv check` for
+technical diagnostics. See the [developer guide](DEVELOPER.md) for configuration details.
 
 ## Build the Python distribution
 

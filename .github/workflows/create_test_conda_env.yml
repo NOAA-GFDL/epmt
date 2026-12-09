@@ -67,13 +67,10 @@ jobs:
         run: |
           epmt --help
 
-      # epmt check verifies: DB params, install/output prefixes, stage command,
-      # and papiex binary. All of these are expected to fail in a bare conda CI
-      # environment (no DB, no SLURM, no papiex). This is not a packaging bug.
-      - name: Smoke test — epmt -vv check (GUARDED)
+      # Missing capabilities are reported without failing this smoke test.
+      - name: Smoke test — epmt -vv check
         run: |
           epmt -vv check
-        continue-on-error: true
 
       # -----------------------------------------------------------------------
       # Unit tests (mirrors runtests script) — all passed in CI, no guards needed
