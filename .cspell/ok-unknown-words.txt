@@ -389,7 +389,6 @@ pycache
 pydatetime
 pyenv
 pygtk
-pyinstaller
 pylint
 pylintrc
 pyod

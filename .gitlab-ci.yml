@@ -32,7 +32,7 @@ build:python3:
     - pip3 install -r requirements.txt.py3
 
     - make OUTSIDE_DOCKER="YUP" papiex-dist
-    - make dist python-dist dist-test
+    - make python-dist
 
     - pip3 install src/dist/epmt*gz
     - mkdir -p /usr/lib/python3.10/site-packages/papiex-epmt-install

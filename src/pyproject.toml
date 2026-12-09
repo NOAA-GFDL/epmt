@@ -53,13 +53,8 @@ devtest = [ # testing, linting and static analysis
     "pytest",
 ]
 
-build = [ # pyinstaller build reqs
-    "pyinstaller==6.0.0",
-    "pyinstaller-hooks-contrib==2023.11",
-]
-
 all = [ # Shorthand: install everything (mirrors the old flat dependency list)
-    "epmt[docs,devtest,build]",
+    "epmt[docs,devtest]",
 ]
 
 [project.scripts]

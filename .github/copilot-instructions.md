@@ -84,7 +84,7 @@ just `command -v`.
 
 ## Build Commands
 ```bash
-make dist python-dist dist-test   # build sdist
+make python-dist                 # build sdist (requires papiex-dist)
 python3 -m pip install src/dist/epmt-*.tar.gz  # install
 TZ=UTC pytest -x -vv src/epmt/test/test_query.py  # run a specific test
 pylint --rcfile pylintrc --fail-under 7.1 src/epmt  # lint

@@ -53,9 +53,5 @@ dependencies:
 #  - conda-forge::mkdocs_git_committers_plugin
 #  - conda-forge::mkdocs_theme_bootstrap4
 
-#   # --- build extras -------------------------------------------------- (NOT TESTED)
-#   - conda-forge::pyinstaller==5.7.0
-#   - conda-forge::pyinstaller-hooks-contrib==2023.11
-
   - pip:
     - -e src/              # editable install of epmt into this environment
