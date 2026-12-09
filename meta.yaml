@@ -15,7 +15,7 @@ build:
 
 requirements:
   build:
-    # 3.9 is EOL; 3.10/3.11 supported; 3.12+ needs pandas 2.x, SQLAlchemy 2.x (issue #105)
+    # 3.9 is EOL; 3.10/3.11 supported; 3.12+ still needs pandas 2.x (issue #105)
     - python>=3.10,<3.12
     - pip
     - setuptools>=61,<69
@@ -41,7 +41,7 @@ requirements:
     - conda-forge::scikit-learn
     - conda-forge::scipy
     - conda-forge::six
-    - conda-forge::sqlalchemy==1.4.54
+    - conda-forge::sqlalchemy>=2,<3
 
 test:
   requires:

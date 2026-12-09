@@ -21,7 +21,7 @@ channels:
   - conda-forge
 
 dependencies:
-  # 3.10/3.11 supported; 3.9 is EOL; 3.12 requires pandas 2.x + SQLAlchemy 2.x (issue #105)
+  # 3.10/3.11 supported; 3.9 is EOL; 3.12 still requires pandas 2.x (issue #105)
   - python>=3.10,<3.12
   - sqlite>=3.49           # epmt's DB layer requires SQLite >= 3.49
 
@@ -39,7 +39,7 @@ dependencies:
   - conda-forge::scikit-learn
   - conda-forge::scipy
   - conda-forge::six
-  - conda-forge::sqlalchemy==1.4.54
+  - conda-forge::sqlalchemy>=2,<3
 
   # --- dev / test extras -------------------------------------------------
   - conda-forge::pytest

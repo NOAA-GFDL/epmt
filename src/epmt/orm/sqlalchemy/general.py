@@ -9,9 +9,8 @@ import threading
 
 from sqlalchemy import engine_from_config, text, inspect, MetaData, desc
 from sqlalchemy import sql as sqla_sql
-from sqlalchemy.orm import sessionmaker, scoped_session, mapperlib
+from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
 from sqlalchemy.orm.query import Query
-from sqlalchemy.ext.declarative import declarative_base
 
 import epmt.epmt_settings as settings
 
@@ -25,7 +24,7 @@ Base = declarative_base()
 thr_data = threading.local()
 thr_data.nestlevel = 0
 thr_data.session = None
-Session = scoped_session(sessionmaker())
+Session = scoped_session(sessionmaker(future=True))
 engine = None
 db_setup_complete = False
 
@@ -77,7 +76,7 @@ def _connect_engine():
     global engine
     if engine is None:
         try:
-            engine = engine_from_config(settings.db_params, prefix='')
+            engine = engine_from_config(settings.db_params, prefix='', future=True)
             thr_data.engine = engine
         except Exception as e:
             logger.error("create_engine from db_params failed")
@@ -111,8 +110,9 @@ def setup_db(settings, drop=False, create=True):
         # for tbl in Base.metadata.sorted_tables:
         #     engine.execute(tbl.delete())
         # remove alembic version table
-        engine.execute('DROP TABLE IF EXISTS processes_staging')
-        engine.execute('DROP TABLE IF EXISTS alembic_version')
+        with engine.begin() as connection:
+            connection.execute(text('DROP TABLE IF EXISTS processes_staging'))
+            connection.execute(text('DROP TABLE IF EXISTS alembic_version'))
 
     # migrations won't work with in-memory databases
     from epmt.orm import orm_in_memory
@@ -175,7 +175,7 @@ def orm_get(model, pk=None, **kwargs):
     '''
     #return Session.query(model).get(pk) if (pk is not None) else Session.query(model).filter_by(**kwargs).one_or_none()
     if pk is not None:
-        return Session.query(model).get(pk)
+        return Session.get(model, pk)
     else:
         return Session.query(model).filter_by(**kwargs).one_or_none()
 
@@ -692,7 +692,7 @@ def get_mapper(tbl):
     utility function to get Mapper from table
     '''
     mappers = [
-        mapper for mapper in mapperlib._mapper_registry
+        mapper for mapper in Base.registry.mappers
         if tbl in mapper.tables
     ]
     if len(mappers) > 1:

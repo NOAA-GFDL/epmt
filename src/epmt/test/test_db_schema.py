@@ -4,12 +4,18 @@ tests for epmt database schema
 
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from sqlalchemy import create_engine, inspect, text
 
 from epmt import epmt_settings as settings
 from epmt.orm import setup_db, orm_db_provider, db_session
 from epmt.epmtlib import timing, capture
 from epmt.orm.sqlalchemy.models import Process
 from epmt.orm.sqlalchemy.general import orm_dump_schema, orm_get, Session
+import epmt.orm.sqlalchemy.general as orm_general
 
 @timing
 def setUpModule():
@@ -17,6 +23,28 @@ def setUpModule():
 
 
 class EPMTDBSchema(unittest.TestCase):
+
+    def test_mapper_lookup(self):
+        mapper = orm_general.get_mapper(Process.__table__)
+        self.assertIs(mapper.class_, Process)
+
+    def test_drop_extra_tables_commits(self):
+        with TemporaryDirectory(prefix='epmt-schema-') as tmp:
+            engine = create_engine('sqlite:///' + str(Path(tmp) / 'schema.sqlite'))
+            try:
+                with engine.begin() as connection:
+                    connection.execute(text('CREATE TABLE processes_staging (id INTEGER)'))
+                    connection.execute(text('CREATE TABLE alembic_version (version_num TEXT)'))
+                with patch.object(orm_general, 'engine', engine), \
+                        patch.object(orm_general, 'db_setup_complete', False), \
+                        patch.object(orm_general, 'Session'), \
+                        patch.object(orm_general, 'generate_schema_from_models', return_value=True), \
+                        patch.object(settings, 'db_params', {'url': 'sqlite:///:memory:'}):
+                    self.assertTrue(setup_db(settings, drop=True))
+                with engine.connect() as connection:
+                    self.assertEqual(inspect(connection).get_table_names(), [])
+            finally:
+                engine.dispose()
 
     def test_schema(self):
         with capture() as (out, _err):
