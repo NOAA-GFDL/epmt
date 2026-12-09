@@ -11,6 +11,7 @@ from io import StringIO
 from json import dumps, loads
 from logging import getLogger, DEBUG, ERROR, INFO, WARNING, CRITICAL
 from os import environ, unlink, devnull, getuid
+from os.path import abspath, dirname
 from pwd import getpwuid
 from subprocess import call
 from time import time
@@ -1122,23 +1123,8 @@ def docs_module_index(mod, fmt=None):
 
 
 def get_install_root():
-    '''
-    Returns the install root. It uses rsplit:
-
-    >>> '/abc/def/ghi.py'.rsplit('/',1)
-    ['/abc/def', 'ghi.py']
-    '''
-    install_root = __file__.rsplit('/', 2)[0]
-    # handle pip packaging here -- even when "manually" installed ala 4.9.6, our install_dir should always end in /epmt.
-    # XXX THIS IS STILL HOKEY and i'm not sure how to make it work for all possible installations.
-    if not install_root.endswith('/epmt'):
-        # logger.warning('WARNING: install_root = {}'.format(install_root) )
-        # logger.warning('WARNING: install_root does not end with \"/epmt\"...')
-        # logger.warning('WARNING: adding it to the install root...')
-        install_root = install_root + '/epmt'
-        # logger.warning('WARNING: install_root changed to {}'.format(install_root))
-    # logger.debug('install root is {}'.format(install_root) )
-    return install_root
+    '''Return the directory containing the installed epmt package.'''
+    return dirname(abspath(__file__))
 
 
 def logfn(func):
