@@ -38,7 +38,8 @@ RUN cd /usr/src \
     && unzip sqlite-amalgamation-${sqlite_version}.zip \
     && echo "building libsqlite3 ${sqlite_version} w/ json1 and more" \
     && cd sqlite-amalgamation-${sqlite_version} \
-    && gcc -shared -fPIC -O2  -DSQLITE_ENABLE_JSON1 -DSQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_MAX_VARIABLE_NUMBER=9999 sqlite3.c -o /usr/lib64/libsqlite3.so
+    && gcc -shared -fPIC -O2  -DSQLITE_ENABLE_JSON1 -DSQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_MAX_VARIABLE_NUMBER=9999 sqlite3.c -o /usr/lib64/libsqlite3.so \
+    && cp sqlite3.h sqlite3ext.h /usr/include/
 
 ARG python_version
 RUN rm -rf /usr/local/bin/python* /usr/local/lib/*python*

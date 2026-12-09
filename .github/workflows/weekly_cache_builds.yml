@@ -164,6 +164,7 @@ jobs:
       - name: Build SQLite from source
         run: |
           mkdir -p $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64
+          mkdir -p $GITHUB_WORKSPACE/.cache/python-sqlite/usr/include
           cd /usr/src
           curl -o sqlite-amalgamation-${{ env.SQLITE_VERSION }}.zip \
             https://www.sqlite.org/${{ env.SQLITE_YEAR }}/sqlite-amalgamation-${{ env.SQLITE_VERSION }}.zip
@@ -173,6 +174,8 @@ jobs:
             -DSQLITE_MAX_VARIABLE_NUMBER=9999 sqlite3.c \
             -o $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64/libsqlite3.so
           cp $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64/libsqlite3.so /usr/lib64/libsqlite3.so
+          cp sqlite3.h sqlite3ext.h $GITHUB_WORKSPACE/.cache/python-sqlite/usr/include/
+          cp sqlite3.h sqlite3ext.h /usr/include/
           ldconfig
 
       - name: Build Python from source
@@ -195,4 +198,4 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: .cache/python-sqlite
-          key: python-sqlite-${{ env.PYTHON_VERSION }}-${{ env.SQLITE_VERSION }}-rocky8-v1
+          key: python-sqlite-${{ env.PYTHON_VERSION }}-${{ env.SQLITE_VERSION }}-rocky8-v2
