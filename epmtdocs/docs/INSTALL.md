@@ -14,8 +14,8 @@ The release file includes EPMT, Data Collection Libraries, Notebook and EPMT Wor
 
 For installing with a release file you'll need:
 
-* CentOS 6 or 7
-* Release file `EPMT-release-(Version)-(OS).tgz` ex: EPMT-release-3.8.20-centos-7.tgz
+* Rocky Linux 8
+* Release file `EPMT-release-(Version)-(OS).tgz` ex: EPMT-release-3.8.20-rocky-8.tgz
 * Installer script `epmt-installer`
 
 ### Run Install Script
@@ -23,8 +23,8 @@ For installing with a release file you'll need:
 Use the provided epmt-installer script
 
 ```bash
-$ ./epmt-installer EPMT-release-3.8.20-centos-7.tgz 
- Using release: /tmp/ep-inst/EPMT-release-3.8.20-centos-7.tgz
+$ ./epmt-installer EPMT-release-3.8.20-rocky-8.tgz
+ Using release: /tmp/ep-inst/EPMT-release-3.8.20-rocky-8.tgz
  
  Enter full path to an empty install directory [/tmp/ep-inst/epmt-3.8.20]: 
  Install directory: /tmp/ep-inst/epmt-3.8.20
@@ -123,6 +123,6 @@ make release-all
 
 # Look in release dir
 ls release-`date "+%d%m%Y"` # (it will be todays date stamp)
-EPMT-release-4.9.1-centos-7.tgz papiex-epmt-2.3.14-centos-7.tgz
-epmt-4.9.1-centos-7.tgz     test-epmt-4.9.1-centos-7.tgz
+EPMT-release-4.9.1-rocky-8.tgz papiex-epmt-2.3.14-rocky-8.tgz
+epmt-4.9.1-rocky-8.tgz     test-epmt-4.9.1-rocky-8.tgz
 ```bash
