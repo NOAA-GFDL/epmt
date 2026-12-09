@@ -14,9 +14,9 @@ can also be used to analyze data in independently launched Jupyter notebooks.
 [![spell check](https://github.com/NOAA-GFDL/epmt/actions/workflows/spell_check.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/spell_check.yml)
 
 <!-- markdownlint-disable MD013 -->
-| Workflow                  | Python 3.10                                                                                                                                                                                                                 | Python 3.11                                                                                                                                                                                                                 |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **create_test_conda_env** | [![3.10](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml?query=branch%3Amain+python-version%3A3.10) | [![3.11](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml?query=branch%3Amain+python-version%3A3.11) |
+| Workflow                  | Python 3.14 |
+| ------------------------- | ----------- |
+| **create_test_conda_env** | [![3.14](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/create_test_conda_env.yml?query=branch%3Amain+python-version%3A3.14) |
 
 | Workflow                | SQLite                                                                                                                                                                                                                  | PostgreSQL                                                                                                                                                                                                                  |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,6 +25,10 @@ can also be used to analyze data in independently launched Jupyter notebooks.
 <!-- markdownlint-enable MD013 -->
 
 ## Installation
+
+Python 3.11 through 3.14 is supported. Build, test, and publishing pipelines use
+Python 3.14. New Conda environments can use Python 3.14 without changing the
+environment file.
 
 These are not-yet *fully* functional installations, as `epmt` was designed in an era where virtual environments
 were not as ubiquitous as they are today. For full-featured build/installation approaches, consult the

@@ -75,7 +75,7 @@ class EPMTStat(unittest.TestCase):
         from epmt.epmt_stat import dframe_append_weighted_row
         df = pd.DataFrame([[1, 2, 2], [2, 3, 4]], columns=['A', 'B', 'C'])
         x1 = dframe_append_weighted_row(df, [1.5, 0.1])
-        self.assertEquals(x1.shape, (3, 3))
+        self.assertEqual(x1.shape, (3, 3))
         self.assertTrue(x1.iloc[0].astype('int64').equals(df.iloc[0]))
         self.assertTrue(x1.iloc[1].astype('int64').equals(df.iloc[1]))
         self.assertEqual(list(x1.iloc[-1].values), [1.7, 3.3, 3.4])

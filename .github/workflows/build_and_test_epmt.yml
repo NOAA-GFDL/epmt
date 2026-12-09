@@ -46,7 +46,7 @@ jobs:
 
     env:
       # Build environment versions — must match Makefile and weekly_tarball_build.yml
-      PYTHON_VERSION: "3.10.20"  # updated from 3.9.25 (drop EOL Python 3.9)
+      PYTHON_VERSION: "3.14.11"
       SQLITE_VERSION: "3490100"
       SQLITE_YEAR: "2025"
       # Tarball source identifiers — must match Makefile and weekly_tarball_build.yml

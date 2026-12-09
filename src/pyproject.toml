@@ -1,6 +1,6 @@
 [build-system]
 requires = [
-    "setuptools >= 61, <69",
+    "setuptools >= 80.9",
     "wheel >= 0.29.0"
 ]
 build-backend = "setuptools.build_meta"
@@ -11,13 +11,13 @@ dynamic         = ["version"]
 authors         = [ { name = "Minimal Metrics, LLC", email = "some.where@over.there" } ]
 description     = "Experiment Performance Metrics Toolkit"
 readme          = "README.md"
-# 3.10/3.11 supported; 3.9 is EOL.
-# Python 3.12+ support still requires validation; tracked in issue #105.
-requires-python = ">=3.10,<3.12"
+requires-python = ">=3.11,<3.15"
 classifiers     = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 # Runtime dependencies: only packages directly imported by epmt at runtime.
 # Transitive dependencies (e.g. Jinja2, Werkzeug, joblib) are resolved
