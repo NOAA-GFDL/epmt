@@ -539,7 +539,7 @@ def _create_process_tree(pid_map):
     if r:
         logger.debug("    doing bulk insert of ancestor/descendant relations")
         t = Base.metadata.tables['ancestor_descendant_associations']
-        thr_data.engine.execute(t.insert(), r)
+        Session.execute(t.insert(), r)
     return desc_map
 
 

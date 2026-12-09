@@ -10,8 +10,7 @@ from datetime import datetime
 
 from six import with_metaclass
 from sqlalchemy import Table, Column, String, Integer, ForeignKey, Boolean, DateTime, Float, JSON
-from sqlalchemy.ext.declarative import DeclarativeMeta
-from sqlalchemy.orm import backref, relationship
+from sqlalchemy.orm import backref, relationship, DeclarativeMeta
 
 import epmt.epmt_settings as settings
 from .general import Base, orm_get

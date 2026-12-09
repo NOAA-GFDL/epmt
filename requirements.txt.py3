@@ -21,7 +21,7 @@ pytz
 scikit-learn
 scipy
 six
-SQLAlchemy==1.4.54
+SQLAlchemy>=2,<3
 
 # -- devtest (linting / static analysis) ---------------------------------------
 pylint
