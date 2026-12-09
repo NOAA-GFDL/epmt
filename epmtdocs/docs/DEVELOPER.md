@@ -109,9 +109,7 @@ has different dependencies:
 - **Collection** requires Python 2.6 or higher, and compiled [`papiex`](https://github.com/noaa-gfdl/papiex)
 libraries for process tagging
 - **Submission** requires Python packages for SQL and database interactions (`sqlalchemy`, `sqlite`, `postgres`)
-- **Analysis** can use independently launched Jupyter notebooks or the separate
-[`epmt-dash`](https://github.com/noaa-gfdl/epmt-dash) project for dashboard-style analytics.
-EPMT does not launch or bundle the dashboard.
+- **Analysis** can use independently launched Jupyter notebooks.
 
 ### The First Mode, Data Collection
 
@@ -358,6 +356,9 @@ $ epmt submit
 EPMT's Python API can be used in independently launched Jupyter notebooks.
 EPMT does not launch notebook servers or kernels; see the
 [Jupyter documentation](https://docs.jupyter.org/en/latest/running.html) for launch instructions.
+If you are at GFDL, follow the
+[GFDL-specific Jupyter access instructions](https://www.gfdl.noaa.gov/access/)
+for workstation access and forwarding to PPAN.
 
 ## Debugging
 
