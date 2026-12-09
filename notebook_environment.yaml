@@ -21,7 +21,7 @@ channels:
   - conda-forge
 
 dependencies:
-  # 3.10/3.11 supported; 3.9 is EOL; 3.12 still requires pandas 2.x (issue #105)
+  # 3.10/3.11 supported; 3.9 is EOL; 3.12+ still requires validation (issue #105)
   - python>=3.10,<3.12
   - sqlite>=3.49           # epmt's DB layer requires SQLite >= 3.49
 
@@ -30,7 +30,7 @@ dependencies:
   - conda-forge::flask
   - conda-forge::kneed
   - conda-forge::numpy==1.26.4
-  - conda-forge::pandas==1.5.3
+  - conda-forge::pandas>=2.2.2,<3
   - conda-forge::plotly
   - conda-forge::psycopg2          # conda-forge ships psycopg2 (not -binary)
   - conda-forge::py-cpuinfo
