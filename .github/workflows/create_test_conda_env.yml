@@ -39,14 +39,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # conda-incubator/setup-miniconda supports Miniforge via miniforge-version.
       # Miniforge ships with conda-forge as its only default channel (open-source,
       # community-maintained). This avoids any dependency on Anaconda-proprietary
       # channels or packages entirely.
       - name: Set up Miniforge environment from environment.yaml (Python ${{ matrix.python-version }})
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@v4
         with:
           miniforge-version: latest
           conda-remove-defaults: true

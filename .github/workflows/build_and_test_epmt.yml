@@ -69,7 +69,7 @@ jobs:
       options: --privileged
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: yum install and update
         run: |
           yum update -y
@@ -84,7 +84,7 @@ jobs:
       # every Monday; the build steps below are a fallback for misses.
       - name: Cache Python and SQLite builds
         id: cache-python-sqlite
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .cache/python-sqlite
           key: python-sqlite-${{ env.PYTHON_VERSION }}-${{ env.SQLITE_VERSION }}-rocky8-v1
@@ -136,7 +136,7 @@ jobs:
       # every Monday; the build below is a fallback for cache misses.
       - name: Check Cache for epmt-dash
         id: cache-epmt-dash
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: src/epmt/ui
           key: epmt-dash-${{ env.EPMT_DASH_SRC_BRANCH }}
@@ -153,7 +153,7 @@ jobs:
       # the build below is a fallback for cache misses.
       - name: Check Cache for papiex tarball (OUTSIDE_DOCKER)
         id: cache-papiex
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: papiex-epmt-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}.tgz
           key: papiex-outside-docker-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}
@@ -350,7 +350,7 @@ jobs:
       # ── SLURM installation (built from source, cached) ────────────────
       - name: Check Cache for SLURM build
         id: cache-slurm
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: /tmp/slurm-install
           key: slurm-${{ env.SLURM_TAG }}-rocky8-v1
@@ -516,7 +516,7 @@ jobs:
           use_pypi: true
 
       - name: upload pip installable
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: epmt-pip-install-TEST-${{ matrix.db_backend }}
-          path: src/dist/epmt-5.0.0.post.tar.gz
+          path: src/dist/epmt-*.tar.gz
