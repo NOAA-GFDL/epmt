@@ -10,7 +10,7 @@
 # -- runtime ---------------------------------------------------------------
 alembic
 kneed
-numpy==1.26.4
+numpy>=2,<3
 pandas>=2.2.2,<3
 plotly
 psycopg2-binary
