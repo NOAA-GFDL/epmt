@@ -84,6 +84,12 @@ class EPMTStat(unittest.TestCase):
         self.assertTrue(x2.iloc[1].equals(df.iloc[1]))
         self.assertTrue(x2.iloc[-1].equals(df.iloc[0]))
 
+        indexed = -df.set_axis(['first', 'second'])
+        x3 = dframe_append_weighted_row(indexed, [1, 0], ignore_index=False, use_abs=True)
+        expected = pd.DataFrame([[-1, -2, -2], [-2, -3, -4], [1, 2, 2]],
+                                columns=df.columns, index=['first', 'second', 0])
+        pd.testing.assert_frame_equal(x3, expected)
+
     def test_modes(self):
         from epmt.epmt_stat import get_modes
         N = 100

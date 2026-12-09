@@ -15,7 +15,7 @@ build:
 
 requirements:
   build:
-    # 3.9 is EOL; 3.10/3.11 supported; 3.12+ still needs pandas 2.x (issue #105)
+    # 3.9 is EOL; 3.10/3.11 supported; 3.12+ still requires validation (issue #105)
     - python>=3.10,<3.12
     - pip
     - setuptools>=61,<69
@@ -31,7 +31,7 @@ requirements:
     - conda-forge::flask
     - conda-forge::kneed
     - conda-forge::numpy==1.26.4
-    - conda-forge::pandas==1.5.3
+    - conda-forge::pandas>=2.2.2,<3
     - conda-forge::plotly
     - conda-forge::psycopg2
     - conda-forge::py-cpuinfo

@@ -11,7 +11,7 @@
 alembic
 kneed
 numpy==1.26.4
-pandas==1.5.3
+pandas>=2.2.2,<3
 plotly
 psycopg2-binary
 py-cpuinfo
