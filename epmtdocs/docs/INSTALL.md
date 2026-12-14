@@ -28,6 +28,11 @@ EPMT is distributed as a Python package, not a standalone executable bundle.
 Process instrumentation also requires the papiex native libraries; a Python-only
 installation can still be used to analyze previously collected data.
 
+EPMT locates the native libraries using `EPMT_INSTALL_PREFIX` first, then an
+`install_prefix` in `settings.py`, a Python papiex package, the active
+`CONDA_PREFIX`, and finally the legacy bundled location. The selected prefix
+must contain `lib/libpapiex.so` and `lib/libmonitor.so`.
+
 ## Verify installation
 
 ```bash

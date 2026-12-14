@@ -3,7 +3,10 @@ tests for epmt.epmt_settings, epmt.epmt_default_settings
 '''
 
 import unittest
+import os
 from os import path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from epmt.epmtlib import get_install_root
 
@@ -37,13 +40,14 @@ class EPMTSettings(unittest.TestCase):
     def test_settings_overrides_defaults(self):
 
         import epmt.epmt_default_settings as defaults
-        default_vars = vars(defaults)
+        default_vars = {k: v for k, v in vars(defaults).items() if not k.startswith('_')}
 
         import epmt.settings as later_settings
-        later_vars = vars(later_settings)
+        later_vars = {k: v for k, v in vars(later_settings).items() if not k.startswith('_')}
 
         import epmt.epmt_settings as settings
-        settings_vars = vars(settings)
+        settings_vars = {k: v for k, v in vars(settings).items() if not k.startswith('_')}
+        settings_vars['install_prefix'] = settings.install_prefix
 
         # Hack for the extra functions in the module. I'm confused yet I wrote this. -Pjm
         # for n in ['basicConfig','getLogger','exit','ERROR']:
@@ -69,6 +73,8 @@ class EPMTSettings(unittest.TestCase):
                 continue  # overwritten, so shouldn't be equal
             if k == 'epmt_settings_kind':
                 continue  # empty/null v 'default'
+            if k == 'install_prefix':
+                continue  # resolved lazily from the environment or papiex package
             # print('\n')
             # print(f'k = {k}')
             if k == 'path':
@@ -76,6 +82,43 @@ class EPMTSettings(unittest.TestCase):
                 # print(settings_vars[k])
                 # print(default_vars[k])
             self.assertEqual(settings_vars[k], default_vars[k], k)
+
+    def test_install_prefix_resolution(self):
+        from epmt.epmt_default_settings import _resolve_install_prefix, install_prefix
+
+        with patch.dict('os.environ', {}, clear=True), patch.dict('sys.modules', {'papiex': None}):
+            self.assertEqual(_resolve_install_prefix(), (install_prefix, 'legacy'))
+            with patch.dict('os.environ', {'CONDA_PREFIX': '/conda'}):
+                self.assertEqual(_resolve_install_prefix(), ('/conda', 'conda prefix'))
+                papiex = SimpleNamespace(lib_dir=lambda: path.join('/wheel', 'lib'))
+                with patch.dict('sys.modules', {'papiex': papiex}):
+                    self.assertEqual(_resolve_install_prefix(), ('/wheel', 'papiex package'))
+                    self.assertEqual(_resolve_install_prefix('/user'), ('/user', 'settings.py override'))
+                    with patch.dict('os.environ', {'EPMT_INSTALL_PREFIX': '/env'}):
+                        self.assertEqual(_resolve_install_prefix('/user'), ('/env', 'environment override'))
+
+    def test_install_prefix_resolution_is_lazy(self):
+        import epmt.epmt_settings as settings
+
+        with patch.object(settings, '_resolve_install_prefix', return_value=('/lazy', 'legacy')) as resolve:
+            self.assertEqual(settings.install_prefix, '/lazy')
+            resolve.assert_called_once()
+
+    def test_explicit_prefix_does_not_import_papiex(self):
+        from epmt.epmt_default_settings import _resolve_install_prefix
+
+        with patch.dict(os.environ, {}, clear=True), patch('importlib.import_module') as import_module:
+            self.assertEqual(_resolve_install_prefix('/user'), ('/user', 'settings.py override'))
+            with patch.dict(os.environ, {'EPMT_INSTALL_PREFIX': '/env'}):
+                self.assertEqual(_resolve_install_prefix('/user'), ('/env', 'environment override'))
+            import_module.assert_not_called()
+
+    def test_install_prefix_star_import(self):
+        import epmt.epmt_settings as settings
+
+        namespace = {}
+        exec('from epmt.epmt_settings import *', namespace)  # pylint: disable=exec-used
+        self.assertEqual(namespace['install_prefix'], settings.install_prefix)
 
 
 if __name__ == '__main__':

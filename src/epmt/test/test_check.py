@@ -6,6 +6,7 @@ tests check that unavailable features are explained without failing the command.
 """
 
 import os
+import sys
 from argparse import Namespace
 from io import StringIO
 from logging import DEBUG, INFO, StreamHandler, getLogger
@@ -39,6 +40,31 @@ def test_verify_db_params():
 
 def test_verify_install_prefix():
     assert verify_install_prefix()
+
+
+def test_verify_install_prefix_reports_source(monkeypatch, tmp_path, capsys):
+    lib_dir = tmp_path / 'lib'
+    lib_dir.mkdir()
+    for lib in ('libpapiex.so', 'libmonitor.so'):
+        (lib_dir / lib).touch()
+    monkeypatch.setattr(settings, 'install_prefix', str(tmp_path))
+    assert verify_install_prefix()
+    assert 'runtime override' in capsys.readouterr().out
+    (lib_dir / 'libmonitor.so').unlink()
+    assert not verify_install_prefix()
+
+
+def test_verify_install_prefix_conda_source(monkeypatch, tmp_path, capsys):
+    lib_dir = tmp_path / 'lib'
+    lib_dir.mkdir()
+    for lib in ('libpapiex.so', 'libmonitor.so'):
+        (lib_dir / lib).touch()
+    monkeypatch.delenv('EPMT_INSTALL_PREFIX', raising=False)
+    monkeypatch.setenv('CONDA_PREFIX', str(tmp_path))
+    monkeypatch.setitem(sys.modules, 'papiex', None)
+    monkeypatch.setattr(settings, '_user_install_prefix', None)
+    assert verify_install_prefix()
+    assert 'conda prefix' in capsys.readouterr().out
 
 
 def test_verify_epmt_output_prefix():

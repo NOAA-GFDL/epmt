@@ -56,13 +56,15 @@ def dump_config(outf, sep=":"):
     sep is used as the delimiter between key and value in each output line.
     '''
     print("\nsettings.py:", file=outf)
-    for key, value in sorted(settings.__dict__.items()):
+    config = dict(settings.__dict__)
+    config["install_prefix"] = settings.install_prefix
+    for key, value in sorted(config.items()):
         if not (key.startswith('__') or key.startswith('_') or key == 'ERROR'):
             if type(value) in [str, int, float, list, dict, bool]:
                 print(f"{key}{sep}{str(value)}", file=outf)
     print("\nenvironment variables (overrides settings.py):", file=outf)
     env_var_list = [
-        "PAPIEX_OSS_PATH", "PAPIEX_OUTPUT",
+        "PAPIEX_OSS_PATH", "PAPIEX_OUTPUT", "EPMT_INSTALL_PREFIX",
         "EPMT_DB_PROVIDER", "EPMT_DB_USER", "EPMT_DB_PASSWORD",
         "EPMT_DB_HOST", "EPMT_DB_DBNAME", "EPMT_DB_FILENAME"]
     # "provider", "user", "password", "host", "dbname", "filename" ]:
@@ -132,7 +134,8 @@ def PrintWarning():
 def verify_install_prefix():
     '''Verify that the papiex install directory contains the required shared libraries.'''
     install_prefix = settings.install_prefix
-    print("settings.install_prefix =",install_prefix, end='')
+    print("settings.install_prefix =", install_prefix,
+          f"({settings._install_prefix_source()})", end='')
 
     retval = True
     # Check for bad stuff and shortcut
@@ -148,11 +151,10 @@ def verify_install_prefix():
         #"/bin/papi_command_line",
     ]
     for e in papiex_shared_obj_file_list:
-        cmd = "ls -l " + install_prefix + e + ">/dev/null 2>&1"
-        logger.info("\t%s", cmd)
-        return_code = run(cmd, shell=True).returncode
-        if return_code != 0:
-            logger.error("%s failed", cmd)
+        lib_path = install_prefix + e
+        logger.info("\t%s", lib_path)
+        if not path.isfile(lib_path):
+            logger.error("papiex not found: %s", lib_path)
             retval = False
 
     if retval:
