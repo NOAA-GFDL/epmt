@@ -3,6 +3,7 @@ tests for epmt.epmt_query
 '''
 
 import unittest
+from unittest.mock import patch
 from glob import glob
 from datetime import datetime
 
@@ -474,6 +475,53 @@ class QueryAPI(unittest.TestCase):
                           'write_bytes': 2900525056, 'delayacct_blkio_time': 0, 'duration': 67847274.0, 'syscr': 206204,
                           'rchar': 8118076508, 'cpu_time': 32325636.0, 'systemtime': 6418828, 'wchar': 5805294586,
                           'vol_ctxsw': 3571, 'numtids': 433})
+
+    def test_scannable_metrics_without_qualifying_tags(self):
+        columns = ['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']
+        for tags in ([], [{}], [{'op': 'build'}], [{'op_instance': '1'}]):
+            with self.subTest(tags=tags), \
+                    patch.object(eq, 'get_job_proc_tags', return_value=tags), \
+                    patch.object(eq, 'get_op_metrics') as metrics, \
+                    capture() as (out, _err):
+                result = eq.print_scannable_op_metrics(['missing-or-untagged'])
+                pd.testing.assert_frame_equal(
+                    result, pd.DataFrame(columns=columns))
+                metrics.assert_not_called()
+                self.assertIn("Empty DataFrame", out.getvalue())
+
+    def test_scannable_metrics_without_metric_rows(self):
+        columns = ['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']
+        tags = [{'op': 'build', 'op_instance': '1'}]
+        for frame in (None, pd.DataFrame(), pd.DataFrame(columns=columns)):
+            with self.subTest(frame=repr(frame)), \
+                    patch.object(eq, 'get_job_proc_tags', return_value=tags), \
+                    patch.object(eq, 'get_op_metrics', return_value=frame), \
+                    capture():
+                result = eq.print_scannable_op_metrics(['job'])
+                pd.testing.assert_frame_equal(
+                    result, pd.DataFrame(columns=columns))
+
+    def test_scannable_metrics_preserves_nonempty_output(self):
+        columns = ['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']
+        tag = {'op': 'build', 'op_instance': '1'}
+        frame = pd.DataFrame([{
+            'jobid': 'job', 'tags': tag, 'num_procs': 2,
+            'cpu_time': 12.5, 'duration': 20.0, 'extra_metric': 99,
+        }], index=['original-index'])
+        with patch.object(eq, 'get_job_proc_tags', return_value=[tag, tag]), \
+                patch.object(eq, 'get_op_metrics', return_value=frame) as metrics, \
+                capture():
+            result = eq.print_scannable_op_metrics(['job'])
+        pd.testing.assert_frame_equal(result, frame[columns])
+        metrics.assert_called_once_with(['job'], tags=[tag], fmt='pandas')
+
+    def test_scannable_metrics_propagates_errors(self):
+        tags = [{'op': 'build', 'op_instance': '1'}]
+        with patch.object(eq, 'get_job_proc_tags', return_value=tags), \
+                patch.object(eq, 'get_op_metrics',
+                             side_effect=RuntimeError("query failed")):
+            with self.assertRaisesRegex(RuntimeError, "query failed"):
+                eq.print_scannable_op_metrics(['job'])
 
     @db_session
     def test_op_metrics(self):

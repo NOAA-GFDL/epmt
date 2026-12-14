@@ -3364,12 +3364,12 @@ def print_scannable_op_metrics(jobs):
     # 3. Format them back into the list of dictionaries epmt expects
     split_tags = [{'op': op, 'op_instance': inst} for op, inst in combinations]
     
-    # 4. Fetch the raw metrics (group_by_tag=False ensures jobid is kept)
-    df = get_op_metrics(jobs, tags=split_tags, fmt='pandas')
-    
-    # 5. Filter the DataFrame for maximum scannability and print
-    scannable_df = df[['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']]
+    columns = ['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']
+    scannable_df = pd.DataFrame(columns=columns)
+    if split_tags:
+        df = get_op_metrics(jobs, tags=split_tags, fmt='pandas')
+        if df is not None and not df.empty:
+            scannable_df = df[columns]
     print(scannable_df)
     
-    # Return it just in case you want to capture it in a variable later
     return scannable_df
