@@ -49,6 +49,7 @@ git clone https://github.com/NOAA-GFDL/epmt.git
 cd epmt
 conda env create -f environment.yaml
 conda activate epmt
+pip install -e src/
 ```
 
 If you already have an environment created that you wish to install `epmt`, and it's already activated:

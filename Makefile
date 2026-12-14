@@ -1,34 +1,7 @@
 .ONESHELL:
 
-# OS / python / SQLITE_VERSION
+# Docker test platform
 OS_TARGET=rocky-8
-PYTHON_VERSION=3.14.11
-SQLITE_YEAR=2025
-SQLITE_VERSION=3490100
-
-# conda
-CONDA_ACTIVATE = source $$(conda info --base)/etc/profile.d/conda.sh ; conda activate ; conda activate ;
-
-# docker run command
-#DOCKER_RUN:=docker -D run
-DOCKER_RUN:=docker run
-
-# docker run opts
-#DOCKER_RUN_OPTS:=--rm -it
-DOCKER_RUN_OPTS:=-it
-
-# docker build commands, with the options included (unlike the approach to docker run above)
-#DOCKER_BUILD:=docker build --pull=false -f 
-#DOCKER_BUILD:=docker -D build --pull=false -f
-DOCKER_BUILD:=docker build -f 
-#DOCKER_BUILD:=docker -D build -f
-#DOCKER_BUILD:=docker build --no-cache -f
-#DOCKER_BUILD:=docker -D build --no-cache -f
-
-# epmt details
-EPMT_VERSION=$(shell python3 -c "exec(open('src/epmt/epmtlib.py').read().split('def ')[0]); from packaging.version import Version; print(Version(__version__))")
-EPMT_PYTHON_FULL_RELEASE=epmt-$(EPMT_VERSION).tar.gz
-EPMT_INSTALL_PATH=/opt/minimalmetrics
 
 # shell
 SHELL=/bin/bash
@@ -36,10 +9,7 @@ PWD=$(shell pwd)
 
 .PHONY: default \\
 	epmt-build compile build lint \\
-	install-py3-conda install-py3-pyenv install-deps \\
-	python-dist docker-dist \\
-	build-check-release check-release \\
-	release \\
+	install-py3-conda install-deps python-dist \\
 	clean-extra clean-all clean distclean dockerclean \\
 	check check-epmt-check check-integration-tests check-unittests
 
@@ -56,25 +26,9 @@ lint:
 
 # virtual environment options
 install-py3-conda:
-	@echo "(install-py3-conda) whoami: $(shell whoami)"
-	set -e ; \
-	echo "Installing Python $(PYTHON_VERSION) using conda" ; \
-	conda create -n $(EPMT_VERSION)_py$(PYTHON_VERSION) python=$(PYTHON_VERSION) -y ; \
-	$(CONDA_ACTIVATE) $(EPMT_VERSION)_py$(PYTHON_VERSION) ; \
-	$(MAKE) install-deps ; \
-	echo ; \
-	echo "Your virtual python environment is epmt-$(EPMT_VERSION)_py$(PYTHON_VERSION)." ;
-
-install-py3-pyenv:
-	@echo "(install-py3-pyenv) whoami: $(shell whoami)"
-	set -e ; \
-	echo "Installing Python $(PYTHON_VERSION) using pyenv" ; \
-	PYTHON_CONFIGURE_OPTS="--enable-shared" pyenv install -s $(PYTHON_VERSION) ; \
-	pyenv virtualenv $(PYTHON_VERSION) epmt-$(EPMT_VERSION)_py$(PYTHON_VERSION) ; \
-	pyenv local epmt-$(EPMT_VERSION)_py$(PYTHON_VERSION) ; \
-	$(MAKE) install-deps ; \
-	echo ; \
-	echo "Your virtual python environment is epmt-$(EPMT_VERSION)_py$(PYTHON_VERSION)." ;
+	set -e
+	conda env create --file environment.yaml
+	conda run --name epmt python -m pip install -e src/
 
 install-deps:
 	@echo "(install-deps) whoami: $(shell whoami)"
@@ -93,119 +47,6 @@ python-dist:
 	cd src
 	python3 -m build --sdist --no-isolation
 	chmod a+r dist/*
-
-# this target 1) builds an image with an environment in which we'd like to build our application
-# 2) builds that application within a running container of that image
-# NOTE: bind mounts to current working directory, usually the repository directory
-docker-dist:
-	@echo "(docker-dist) whoami: $(shell whoami)"
-	@echo " ------ CREATE EPMT TARBALL: docker-dist ------- "
-	@echo "       build command = ${DOCKER_BUILD}"
-	@echo "       run   command = ${DOCKER_RUN}"
-	@echo "       run   options = ${DOCKER_RUN_OPTS}"
-	@echo
-	@echo
-	@echo " - docker build <STUFF> Dockerfiles/Dockerfile.$(OS_TARGET)-epmt-build"
-	@echo "       we are creating a container environment in which to build the python distribution"
-	$(DOCKER_BUILD) Dockerfiles/Dockerfile.$(OS_TARGET)-epmt-build -t $(OS_TARGET)-epmt-build:$(EPMT_VERSION) \
-	--build-arg sqlite_version=$(SQLITE_VERSION) \
-	--build-arg sqlite_year=$(SQLITE_YEAR) \
-	--build-arg python_version=$(PYTHON_VERSION) .
-	@echo
-	@echo
-	@echo " - docker run <STUFF> <use image built from Dockerfiles/Dockerfile.$(OS_TARGET)-epmt-build>"
-	@echo "       within a running container of the image we just built, now build the python application."
-	@echo "       i.e. running make python-dist inside $(OS_TARGET)-epmt-build"
-	$(DOCKER_RUN) $(DOCKER_RUN_OPTS) --privileged \
-	--volume=$(PWD):$(PWD) \
-	-w $(PWD) $(OS_TARGET)-epmt-build:$(EPMT_VERSION) \
-	make --debug OS_TARGET=$(OS_TARGET) python-dist
-
-
-build-check-release:
-	@echo "(build-check-release) whoami: $(shell whoami)"
-	@echo "creating a testing environment for the Python package"
-	$(DOCKER_BUILD) Dockerfiles/Dockerfile.$(OS_TARGET)-epmt-test-release \
-	-t $(OS_TARGET)-epmt-test-release:$(EPMT_VERSION) \
-	--build-arg install_path=$(EPMT_INSTALL_PATH) \
-	--build-arg epmt_python_full_release=$(EPMT_PYTHON_FULL_RELEASE) \
-	--build-arg sqlite_version=$(SQLITE_VERSION) \
-	--build-arg sqlite_year=$(SQLITE_YEAR) \
-	--build-arg python_version=$(PYTHON_VERSION) .
-	@echo 
-
-check-release:
-	@echo "(check-release) whoami: $(shell whoami)"
-	@echo "looking for postgres-test container"
-	if docker ps | grep postgres-test > /dev/null ; \
-	then docker stop postgres-test; fi
-	@echo
-	@echo "looking for epmt-test-net docker networks"
-	if docker network ls | grep epmt-test-net > /dev/null ; \
-	then docker network rm -f epmt-test-net; fi
-	@echo
-	@echo
-	@echo "creating epmt-test-net docker network"
-	docker network create epmt-test-net
-	@echo
-	@echo "running postgres-test container"
-	$(DOCKER_RUN) -d --rm --name postgres-test --network epmt-test-net --privileged \
-	-e POSTGRES_USER=postgres \
-	-e POSTGRES_PASSWORD=example \
-	-e POSTGRES_DB=EPMT-TEST postgres:latest
-	@echo
-	@echo
-	@echo "looking for prev ran epmt-test-release container to remove..."
-	if docker container ls -a | grep epmt-$(EPMT_VERSION)-test-release > /dev/null ; \
-	then docker container rm $(OS_TARGET)-epmt-$(EPMT_VERSION)-test-release; sleep 2; fi
-	@echo
-	@echo "running epmt-test-release container"
-	$(DOCKER_RUN) --name $(OS_TARGET)-epmt-$(EPMT_VERSION)-test-release \
-	--network epmt-test-net \
-	--privileged $(DOCKER_RUN_OPTS) \
-	-h slurmctl $(OS_TARGET)-epmt-test-release:$(EPMT_VERSION) \
-	bash -c 'echo 2 > /proc/sys/kernel/perf_event_paranoid; epmt -vv -V ; \
-	echo "" ; \
-	echo "" ; \
-	echo "" && echo "------ epmt -vv check ------" && epmt -vv check \
-	|| exit $$? ; \
-	echo "" ; \
-	echo "" ; \
-	echo "" && echo "------ epmt -vv unittest ------" && epmt -vv unittest \
-	|| echo "epmt -vv unittest failure guard, keep going" ; \
-	echo "" ; \
-	echo "" ; \
-	echo "" && echo "------ pytest integration ------" && TZ=UTC pytest -x -vv src/epmt/test/integration/test_integration_*.py \
-	|| echo "pytest integration failure guard, keep going" ; \
-	echo ""'
-	@echo
-	@echo
-
-
-# ----------- release targets ---------- #
-release:
-	@echo "(release) whoami: $(shell whoami)"
-	@echo
-	@echo
-	@echo " ------ MAKE : clean-all / CLEAN ------- "
-	$(MAKE) clean-all
-	@echo
-	@echo
-	@echo " ------ MAKE : docker-dist / DIST ------- "
-	$(MAKE) docker-dist
-	@echo
-	@echo
-	@echo " ------ MAKE : build-check-release / CHECK-RELEASE ------- "
-	$(MAKE) build-check-release
-	@echo
-	@echo
-	@echo " ------ MAKE : check-release / CHECK-RELEASE ------- "
-	$(MAKE) check-release
-	@echo
-	@echo
-	@echo "done building epmt"
-# ----------- \end release targets ---------- #
-
 
 # ----------- CLEANING ---------- #
 clean-extra: clean-all
@@ -227,7 +68,7 @@ distclean:
 dockerclean:
 	@echo "(dockerclean) whoami: $(shell whoami)"
 	- docker image rm --force \
-	$(OS_TARGET)-epmt-test-release:$(EPMT_VERSION) $(OS_TARGET)-epmt-build:$(EPMT_VERSION)
+	$(OS_TARGET)-epmt-test
 
 # ----------- \end CLEANING ---------- #
 

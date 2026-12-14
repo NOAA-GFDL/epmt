@@ -12,6 +12,7 @@
 # Editable install (from the repo root, ~/Working/epmt):
 #   pip install -e src/
 #
+# The environment supplies dependencies only; install epmt separately.
 # After pulling new commits, re-run the pip install line above if
 # pyproject.toml dependencies changed.
 
@@ -55,6 +56,3 @@ dependencies:
 #  - conda-forge::mkdocs
 #  - conda-forge::mkdocs_git_committers_plugin
 #  - conda-forge::mkdocs_theme_bootstrap4
-
-  - pip:
-    - -e src/              # editable install of epmt into this environment

@@ -12,16 +12,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# ── Speed-up notes ────────────────────────────────────────────────────
-# • Python and SQLite source builds are cached via actions/cache so they
-#   are only compiled on the first run (or when versions change).
-#   The weekly_cache_builds workflow pre-warms this cache every Monday.
-# • Further ideas:
-#   1. Cache pip downloads: restore PIP_CACHE_DIR with actions/cache.
-#   2. Pre-build a Rocky 8 container image with all deps pre-installed.
-#   3. Combine individual pytest steps to reduce per-step overhead.
-
-
 jobs:
   build-linux:
     runs-on: ubuntu-latest
@@ -45,13 +35,12 @@ jobs:
           --health-retries 5
 
     env:
-      # Build environment versions — must match Makefile and weekly_cache_builds.yml
-      PYTHON_VERSION: "3.14.11"
-      SQLITE_VERSION: "3490100"
-      SQLITE_YEAR: "2025"
-      EPMT_INSTALL_PREFIX: "/opt/papiex"
       # SLURM version — must match docker_build_test.yml
       SLURM_TAG: "slurm-25-05-3-1"
+
+    defaults:
+      run:
+        shell: bash -el {0}
 
     container:
       image: rockylinux:8
@@ -59,7 +48,6 @@ jobs:
         POSTGRES_DB: 'EPMT'
         POSTGRES_USER: 'postgres'
         POSTGRES_PASSWORD: 'example'
-        PIP_CACHE_DIR: '$CI_PROJECT_DIR/.cache/pip'
       options: --privileged
 
     steps:
@@ -68,76 +56,21 @@ jobs:
         run: |
           yum update -y
           yum install -y findutils unzip bash tcsh nc curl file \
-            make git gcc postgresql-devel zlib-devel bzip2 bzip2-devel \
-            readline-devel sqlite-devel openssl-devel xz xz-devel libffi-devel \
-            gcc-c++ gcc-gfortran tcl environment-modules perl bind-utils openssh-clients openssh-server
+            make git gcc environment-modules perl bind-utils openssh-clients openssh-server
 
-      # ── Python + SQLite from source: cached across runs ───────────────
-      # Cache key includes both versions so bumping either triggers a
-      # rebuild.  The weekly_cache_builds workflow pre-warms this cache
-      # every Monday; the build steps below are a fallback for misses.
-      - name: Cache Python and SQLite builds
-        id: cache-python-sqlite
-        uses: actions/cache@v5
+      - name: Set up test dependencies from environment.yaml
+        uses: conda-incubator/setup-miniconda@v4
         with:
-          path: .cache/python-sqlite
-          key: python-sqlite-${{ env.PYTHON_VERSION }}-${{ env.SQLITE_VERSION }}-rocky8-v2
+          miniforge-version: latest
+          conda-remove-defaults: true
+          environment-file: environment.yaml
+          activate-environment: epmt
+          python-version: "3.14"
 
-      - name: Build SQLite from source
-        if: steps.cache-python-sqlite.outputs.cache-hit != 'true'
+      - name: Install epmt from the checkout
         run: |
-          mkdir -p $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64
-          mkdir -p $GITHUB_WORKSPACE/.cache/python-sqlite/usr/include
-          cd /usr/src
-          echo 'downloading sqlite3'
-          curl -o sqlite-amalgamation-${{ env.SQLITE_VERSION }}.zip \
-            https://www.sqlite.org/${{ env.SQLITE_YEAR }}/sqlite-amalgamation-${{ env.SQLITE_VERSION }}.zip
-          unzip sqlite-amalgamation-${{ env.SQLITE_VERSION }}.zip
-          echo 'building libsqlite3 with json1 and other useful extensions'
-          cd sqlite-amalgamation-${{ env.SQLITE_VERSION }}
-          gcc -shared -fPIC -O2 -DSQLITE_ENABLE_JSON1 -DSQLITE_ENABLE_LOAD_EXTENSION \
-            -DSQLITE_MAX_VARIABLE_NUMBER=9999 sqlite3.c \
-            -o $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64/libsqlite3.so
-          cp $GITHUB_WORKSPACE/.cache/python-sqlite/usr/lib64/libsqlite3.so /usr/lib64/libsqlite3.so
-          cp sqlite3.h sqlite3ext.h $GITHUB_WORKSPACE/.cache/python-sqlite/usr/include/
-          cp sqlite3.h sqlite3ext.h /usr/include/
-          ldconfig
-
-      - name: Build Python from source
-        if: steps.cache-python-sqlite.outputs.cache-hit != 'true'
-        run: |
-          cd /usr/src
-          echo 'downloading python'
-          curl -o Python-${{ env.PYTHON_VERSION }}.tgz \
-            https://www.python.org/ftp/python/${{ env.PYTHON_VERSION }}/Python-${{ env.PYTHON_VERSION }}.tgz
-          tar xzf Python-${{ env.PYTHON_VERSION }}.tgz
-          cd Python-${{ env.PYTHON_VERSION }}
-          echo 'building python3'
-          ./configure --quiet --prefix=/usr --enable-shared --enable-optimizations --enable-loadable-sqlite-extensions
-          make --silent install DESTDIR=$GITHUB_WORKSPACE/.cache/python-sqlite > /dev/null
-
-      - name: Deploy Python and SQLite
-        run: |
-          cp -a .cache/python-sqlite/usr/* /usr/
-          ldconfig
-          python3 -V
-          python3 -m pip install --upgrade pip
-
-      - name: install requirements
-        run: |
-          python3 -m pip install -r requirements.txt.py3
-
-      - name: Install packaged papiex
-        run: bash ci/install_papiex.sh "$EPMT_INSTALL_PREFIX"
-
-      - name: make epmt pip-packaging
-        run: |
-          make python-dist
-
-      - name: pip install epmt pip-package
-        run: |
-          ls src/dist/epmt*gz
-          python3 -m pip install src/dist/epmt*gz
+          cp README.md src/README.md
+          python -m pip install --no-build-isolation ./src
 
       - name: Configure epmt to use PostgreSQL
         if: matrix.db_backend == 'postgres'
@@ -473,9 +406,3 @@ jobs:
           fail_ci_if_error: false
           verbose: true
           use_pypi: true
-
-      - name: upload pip installable
-        uses: actions/upload-artifact@v7
-        with:
-          name: epmt-pip-install-TEST-${{ matrix.db_backend }}
-          path: src/dist/epmt-*.tar.gz

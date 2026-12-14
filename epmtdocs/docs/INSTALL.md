@@ -16,6 +16,7 @@ Create the development environment from the repository root:
 ```bash
 conda env create -f environment.yaml
 conda activate epmt
+python -m pip install -e src/
 ```
 
 To install into an existing Python environment:
@@ -65,14 +66,16 @@ the prebuilt collector separately:
 conda install conda-forge::papiex==2.3.16
 ```
 
-CI and the test-release images use `ci/install_papiex.sh` to install this package
-and its native dependencies into a dedicated prefix without installing or
-changing Python. Set `EPMT_INSTALL_PREFIX` to that prefix when it is separate
-from the active Conda environment. No papiex source build or archive is required.
+Papiex is an environment dependency, not part of EPMT's Python distribution.
+Test jobs and the complete Docker test environment in
+`Dockerfiles/Dockerfile.rocky-8-epmt-test` use `environment.yaml`, then install
+EPMT from the checkout. They do not build Python, SQLite, or release tarballs.
+No EPMT-specific collector installer or native archive is required.
 
-`make docker-dist` builds the Python distribution inside the retained Docker
-build environment. The `build_conda.yml` workflow checks the local Conda recipe;
-Conda publishing is managed separately through conda-forge.
+The tag-triggered `pip_publish.yml` workflow still builds Python-only artifacts
+and publishes them to PyPI using trusted publishing. The `build_conda.yml`
+workflow checks the local Conda recipe; Conda publishing is managed separately
+through conda-forge.
 
 ## Perf event system setting
 

@@ -51,6 +51,9 @@ jobs:
           activate-environment: epmt
           python-version: ${{ matrix.python-version }}
 
+      - name: Install epmt from the checkout
+        run: python -m pip install -e src/
+
       - name: Show installed packages
         run: |
           echo "conda info is:"
