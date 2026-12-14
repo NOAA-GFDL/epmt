@@ -23,7 +23,7 @@
         "build",
         "*.egg-info",
         "**/*.egg-info/**",
-		"epmtdocs/site/**",
+		"docs/site/**",
 		// notebooks/ contains lots of html
 		"notebooks",
         // sample/ contains test workload scripts and staged job data

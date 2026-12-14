@@ -118,7 +118,6 @@ EOSQL
 epmt
 EPMT
 EPMTDB
-epmtdocs
 epmtlib
 epmt's
 errdir

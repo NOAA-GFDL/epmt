@@ -2,7 +2,7 @@ Static Site Generator
 ----
 This directory is where the static documentation site is generated using [MkDocs](https://www.mkdocs.org/).
 
-Documentation source files live in `epmtdocs/docs/` and are referenced in `mkdocs.yml`.
+Documentation source files live in `docs/docs/` and are referenced in `mkdocs.yml`.
 
 A specific configuration worthy of note is:
 
@@ -21,15 +21,15 @@ pip install mkdocs
 To serve a live-updating local preview:
 
 ```
-mkdocs serve -f epmtdocs/mkdocs.yml
+mkdocs serve -f docs/mkdocs.yml
 ```
 
 Then visit http://127.0.0.1:8000 in your browser.
 
-To build the static site (outputs to `epmtdocs/site/`):
+To build the static site (outputs to `docs/site/`):
 
 ```
-mkdocs build -f epmtdocs/mkdocs.yml
+mkdocs build -f docs/mkdocs.yml
 ```
 
 ## Read the Docs Deployment
