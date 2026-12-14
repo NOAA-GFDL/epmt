@@ -29,8 +29,6 @@ stage_command_dest = "/nbhome/" + getuser()
 # input_pattern = "*-papiex*.[ct]sv"
 
 
-# install_prefix = "/home/Jeffrey.Durachta/workflowDB/EPMT/epmt-2.1.0-centos-6/papiex-epmt-install/"
-
 # when we are not attached to a terminal we log to the file below
 # logfile = path.expandvars("/tmp/epmt_{}.log".format(getuser() or "unknown"))
 

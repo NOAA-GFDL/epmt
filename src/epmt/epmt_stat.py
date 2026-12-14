@@ -791,7 +791,7 @@ def check_dist(data=None, dist='norm', alpha=0.05):
     from scipy.stats import shapiro
     # D'Agostino
     from scipy.stats import normaltest
-    from scipy.stats import kstest
+    from scipy.stats import kstest, norm, uniform
 
     if (not isinstance(data, np.ndarray)) and not data:
         from numpy.random import seed
@@ -815,10 +815,10 @@ def check_dist(data=None, dist='norm', alpha=0.05):
     failed = 0
 
     def kstest_norm(d):
-        return kstest(d, 'norm', (_mean, _std))
+        return kstest(d, norm(loc=_mean, scale=_std).cdf)
 
     def kstest_uniform(d):
-        return kstest(d, 'uniform', (_min, _max - _min))
+        return kstest(d, uniform(loc=_min, scale=_max - _min).cdf)
 
     tests = {'norm': [('Shapiro-Wilk', shapiro), ('Kolmogorov-Smirnov (norm)', kstest_norm)],
              'uniform': [('Kolmogorov-Smirnov (uniform)', kstest_uniform)]}
@@ -997,7 +997,7 @@ def dframe_append_weighted_row(df, weights, ignore_index=True, use_abs=False):
 
     for c in df.columns:
         new_row.append(((abs(df[c].values) if use_abs else df[c].values) * np.asarray(weights_array)).sum())
-    return df.append(pd.DataFrame([new_row], columns=df.columns), ignore_index=ignore_index)
+    return pd.concat([df, pd.DataFrame([new_row], columns=df.columns)], ignore_index=ignore_index)
 
 
 def dict_outliers(dlist, labels=None, threshold=2.0):

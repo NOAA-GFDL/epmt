@@ -109,8 +109,7 @@ has different dependencies:
 - **Collection** requires Python 2.6 or higher, and compiled [`papiex`](https://github.com/noaa-gfdl/papiex)
 libraries for process tagging
 - **Submission** requires Python packages for SQL and database interactions (`sqlalchemy`, `sqlite`, `postgres`)
-- **Analysis** requires `jupyter`, `iPython`, and additionally [`epmt-dash`](https://github.com/noaa-gfdl/epmt-dash)
-and `plotly` for dashboard-style analytics
+- **Analysis** can use independently launched Jupyter notebooks.
 
 ### The First Mode, Data Collection
 
@@ -207,7 +206,7 @@ The above Csh job is equivalent to the below sequence using a prolog and
 epilog, ***with the exception of the trailing submit statement.***
 
 ```bash
-$ SLURM_TASK_SCRIPT_DIR=${EPMT_PREFIX}/epmt-install/slurm
+$ SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
 $ srun -n1 \\
     --task-prolog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh \\
     --task-epilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
@@ -215,10 +214,10 @@ $ sleep 1
 ```
 
 For this job to work using `sbatch`, make the following modifications in
-`slurm.conf`, substituting the appropriate path for `$EPMT_PREFIX`:
+`slurm.conf`, substituting the appropriate checkout path:
 
 ```bash
-SLURM_TASK_SCRIPT_DIR=${EPMT_PREFIX}/epmt-install/slurm
+SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
 TaskProlog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh
 TaskEpilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
 ```
@@ -354,32 +353,12 @@ $ epmt submit
 
 ### The Third Mode, Data Analysis and Visualization
 
-`epmt` uses an `IPython` notebook data analytics environment. Starting the
-Jupyter notebook is easy from the `epmt notebook` command:
-
-```bash
-$ epmt notebook
-[I 15:39:24.236 NotebookApp] Serving notebooks from local directory: /home/chris/Documents/playground/MM/build/epmt
-[I 15:39:24.236 NotebookApp] The Jupyter Notebook is running at:
-[I 15:39:24.236 NotebookApp] http://localhost:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-[I 15:39:24.236 NotebookApp]  or http://127.0.0.1:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-[I 15:39:24.236 NotebookApp] Use Control-C to stop this server and shut down all kernels (twice to skip confirmation).
-[C 15:39:24.263 NotebookApp] 
-    
-    To access the notebook, open this file in a browser:
-        file:///home/chris/.local/share/jupyter/runtime/nbserver-18690-open.html
-    Or copy and paste one of these URLs:
-        http://localhost:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-     or http://127.0.0.1:8888/?token=9c7529e19e12cb8121d66ff471e96fdd3056f6acc4480274
-```
-
-The notebook command supports passing parameters to jupyter, such as host IP
-for sharing access with machines on the local network, notebook token, and
-notebook password:
-
-```bash
-epmt notebook -- --ip 0.0.0.0 --NotebookApp.token='thisisatoken' --NotebookApp.password='hereisasupersecurepassword'
-```
+EPMT's Python API can be used in independently launched Jupyter notebooks.
+EPMT does not launch notebook servers or kernels; see the
+[Jupyter documentation](https://docs.jupyter.org/en/latest/running.html) for launch instructions.
+If you are at GFDL, follow the
+[GFDL-specific Jupyter access instructions](https://www.gfdl.noaa.gov/access/)
+for workstation access and forwarding to PPAN.
 
 ## Debugging
 
@@ -525,7 +504,7 @@ run.
 |---|---|---|
 | `docker_build_test.yml` | `push` to `main`, `pull_request` | Full build + test pipeline; restores cached artifacts before building |
 | `slurm_image_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Builds the `slurm-cluster` Docker image from source and saves it to cache |
-| `weekly_tarball_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Compiles `papiex` and downloads `epmt-dash`, then saves both to cache |
+| `weekly_tarball_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Compiles `papiex` and saves it to cache |
 | `build_and_test_epmt.yml` | `push` to `main`, `pull_request` | Source-tree unit tests (no Docker) |
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -543,7 +522,6 @@ build.
 | `papiex` compiled tarball | `PAPIEX_VERSION` +<br/>`OS_TARGET` | Bump `PAPIEX_VERSION` in `docker_build_test.yml`,<br/>`weekly_tarball_build.yml`, and `Makefile` | Version-gated; relies on papiex using<br/>immutable release tags |
 | `test-release` Docker image | `OS_TARGET` + `PYTHON_VERSION` +<br/>`SQLITE_VERSION` +<br/>`hashFiles(Dockerfile, requirements.txt.py3)` +<br/>`github.sha` | Always rebuilds (by design) —<br/>`restore-keys` prefix reuses<br/>unchanged early layers via<br/>`--cache-from` | Image content changes<br/>every commit; layer reuse<br/>keeps it fast |
 | `slurm-cluster` Docker image | `IMAGE_TAG` +<br/>`SLURM_TAG` +<br/>`SLURM_CLUSTER_TAG` | Bump any of the three version<br/>variables in `docker_build_test.yml`<br/>and `slurm_image_build.yml` | Version-string based; upstream<br/>tag mutations without a version<br/>bump won't invalidate |
-| `epmt-dash` UI directory | `EPMT_DASH_SRC_BRANCH` | Change `EPMT_DASH_SRC_BRANCH`<br/>in `docker_build_test.yml`,<br/>`weekly_tarball_build.yml`,<br/>and `Makefile` | Branch-name based; new commits<br/>to same branch don't invalidate —<br/>weekly workflow bounds staleness<br/>to ≤1 week |
 <!-- markdownlint-enable MD013 MD033 MD060 -->
 
 ### Cache Invalidation Gap vs. `make`
@@ -557,9 +535,6 @@ hashes instead, so:
 - `papiex` and `slurm-cluster` require a deliberate version bump in the
   workflow env block to trigger a rebuild. Remote source changes without a
   version bump go undetected until the next weekly build.
-- `epmt-dash` requires either a branch rename or waiting for the weekly
-  build. The weekly `weekly_tarball_build.yml` workflow always fetches fresh
-  content, bounding maximum staleness to one week.
 
 ### Forcing a Rebuild
 
@@ -571,7 +546,6 @@ and update the `Makefile` to match:
 # docker_build_test.yml  (and weekly_tarball_build.yml)
 env:
   PAPIEX_VERSION: "2.3.16"          # bump to force papiex rebuild
-  EPMT_DASH_SRC_BRANCH: "new-branch" # change to force epmt-dash rebuild
   IMAGE_TAG: "25.05.4"              # bump to force slurm-cluster rebuild
 ```
 

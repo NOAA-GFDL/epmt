@@ -1,6 +1,7 @@
 import unittest
 import logging
 from io import StringIO
+from unittest.mock import patch
 
 import sqlite3
 import pandas as pd
@@ -76,6 +77,10 @@ class EPMTLib(unittest.TestCase):
         install_root = get_install_root()
         self.assertTrue(install_root)
         self.assertEqual(install_root + '/test', __file__.rsplit('/', 1)[0])
+
+    def test_install_root_in_epmt_named_prefix(self):
+        with patch('epmt.epmtlib.__file__', '/opt/epmt/epmt/epmtlib.py'):
+            self.assertEqual(get_install_root(), '/opt/epmt/epmt')
 
     def test_logfn(self):
         from epmt.epmtlib import logfn, epmt_logging_init

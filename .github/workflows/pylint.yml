@@ -1,8 +1,5 @@
 name: pylint
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 on:
   push:
     branches:
@@ -26,24 +23,20 @@ jobs:
         shell: bash -l {0}
     steps:
       - name: Checkout Files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Conda
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@v4
         with:
           activate-environment: epmt
           environment-file: environment.yaml
+          python-version: '3.14'
           auto-activate: false
           miniforge-version: latest
           conda-remove-defaults: true
 
       - name: Configure Conda
         run: |
-          echo "removing main and r channels from defaults"
-          conda config --remove channels defaults || true
-          conda config --remove channels main || true
-          conda config --remove channels r || true
-
           echo "setting strict channel priority"
           conda config --set channel_priority strict
 
@@ -54,8 +47,8 @@ jobs:
         run: |
           pip install src/
 
-      - name: run pylint on epmt module, ignoring ui (epmt-dash)
+      - name: run pylint on epmt module
         run: |
-          pylint --rcfile pylintrc --ignore-paths src/epmt/ui src/epmt
+          pylint --rcfile pylintrc src/epmt
 
 

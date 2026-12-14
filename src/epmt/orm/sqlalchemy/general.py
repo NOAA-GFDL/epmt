@@ -8,10 +8,10 @@ from os import chdir, getcwd
 import threading
 
 from sqlalchemy import engine_from_config, text, inspect, MetaData, desc
+from sqlalchemy.engine import make_url
 from sqlalchemy import sql as sqla_sql
-from sqlalchemy.orm import sessionmaker, scoped_session, mapperlib
+from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
 from sqlalchemy.orm.query import Query
-from sqlalchemy.ext.declarative import declarative_base
 
 import epmt.epmt_settings as settings
 
@@ -25,7 +25,7 @@ Base = declarative_base()
 thr_data = threading.local()
 thr_data.nestlevel = 0
 thr_data.session = None
-Session = scoped_session(sessionmaker())
+Session = scoped_session(sessionmaker(future=True))
 engine = None
 db_setup_complete = False
 
@@ -70,6 +70,14 @@ def db_session(func):
         return retval
     return wrapper
 
+def sqlalchemy_db_url(url):
+    """Keep the installed psycopg2 driver when SQLAlchemy changes its default."""
+    url = make_url(url)
+    if url.drivername == 'postgresql':
+        url = url.set(drivername='postgresql+psycopg2')
+    return url
+
+
 def _connect_engine():
     '''
     This is a low-level function, which is meant for internal use only.
@@ -77,7 +85,8 @@ def _connect_engine():
     global engine
     if engine is None:
         try:
-            engine = engine_from_config(settings.db_params, prefix='')
+            engine = engine_from_config(settings.db_params, prefix='', future=True,
+                                        url=sqlalchemy_db_url(settings.db_params['url']))
             thr_data.engine = engine
         except Exception as e:
             logger.error("create_engine from db_params failed")
@@ -111,8 +120,9 @@ def setup_db(settings, drop=False, create=True):
         # for tbl in Base.metadata.sorted_tables:
         #     engine.execute(tbl.delete())
         # remove alembic version table
-        engine.execute('DROP TABLE IF EXISTS processes_staging')
-        engine.execute('DROP TABLE IF EXISTS alembic_version')
+        with engine.begin() as connection:
+            connection.execute(text('DROP TABLE IF EXISTS processes_staging'))
+            connection.execute(text('DROP TABLE IF EXISTS alembic_version'))
 
     # migrations won't work with in-memory databases
     from epmt.orm import orm_in_memory
@@ -175,7 +185,7 @@ def orm_get(model, pk=None, **kwargs):
     '''
     #return Session.query(model).get(pk) if (pk is not None) else Session.query(model).filter_by(**kwargs).one_or_none()
     if pk is not None:
-        return Session.query(model).get(pk)
+        return Session.get(model, pk)
     else:
         return Session.query(model).filter_by(**kwargs).one_or_none()
 
@@ -692,7 +702,7 @@ def get_mapper(tbl):
     utility function to get Mapper from table
     '''
     mappers = [
-        mapper for mapper in mapperlib._mapper_registry
+        mapper for mapper in Base.registry.mappers
         if tbl in mapper.tables
     ]
     if len(mappers) > 1:
@@ -761,23 +771,6 @@ def chdir_for_alembic_and_restore_cwd(function):
     '''
     def decorator(*args, **kwargs):
         cwd = getcwd()
-        # change dir to install root
-        # install_dir = path.dirname(path.abspath(__file__)) + "/../../"
-        # The above path.dirname won't work with pyinstaller as the path is fake
-        # So, derive install dir from papiex install prefix
-        # Unfortunately we have two different paths, one for
-        # development and one for production. So try the other
-        # if the first fails.
-        # TODO: We have to have a better way than this gross hack below!
-        # try:
-        #     chdir(settings.install_prefix + "/../../epmt")
-        # except FileNotFoundError:
-        #     #      logger.warning(settings.install_prefix + "/../../epmt")
-        #     try:
-        #         chdir(settings.install_prefix + "/../epmt-install/epmt")
-        #     except FileNotFoundError:
-        #     #          logger.warning(settings.install_prefix + "/../epmt-install/epmt")
-        #         pass
         from epmt.epmtlib import get_install_root
         install_dir = get_install_root()
         try:

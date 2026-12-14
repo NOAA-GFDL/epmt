@@ -14,8 +14,8 @@ jobs:
   spellcheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: streetsidesoftware/cspell-action@v7
+      - uses: actions/checkout@v7
+      - uses: streetsidesoftware/cspell-action@v9
         continue-on-error: true
         with:
           # Define glob patterns to filter the files to be checked.

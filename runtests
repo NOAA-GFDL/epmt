@@ -22,7 +22,7 @@
 #
 # Other:
 #   epmt_preflight       — version + check (like CI preamble)
-#   run_lint             — pylint (epmt, ui, entry-point)
+#   run_lint             — pylint (epmt)
 #   run_coverage_report  — combine .coverage.* and print summary
 # ────────────────────────────────────────────────────────────────────
 
@@ -97,12 +97,8 @@ integration_kernel_compile() { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/te
 # ── lint ───────────────────────────────────────────────────────────
 run_lint() {
     echo ""
-    echo "── pylint: epmt module (excluding ui) ──"
-    pylint --rcfile pylintrc --fail-under 8.2 --ignore-paths src/epmt/ui src/epmt
-
-    echo ""
-    echo "── pylint: ui submodule (epmt-dash) ──"
-    pylint --rcfile pylintrc --fail-under 6.0 src/epmt/ui
+    echo "── pylint: epmt module ──"
+    pylint --rcfile pylintrc --fail-under 8.2 src/epmt
 }
 
 # ── coverage report ────────────────────────────────────────────────

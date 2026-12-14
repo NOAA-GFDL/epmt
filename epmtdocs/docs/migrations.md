@@ -15,16 +15,16 @@ alembic for migrations.
 ## Initial DB setup
 
 We have used alembic's auto-generate feature to create a baseline
-migration using the model definitions in `orm/sqlalchemy/models.py`.
+migration using the model definitions in `src/epmt/orm/sqlalchemy/models.py`.
 
 To achieve the automigration, we had to set `target_metadata` in
-`migrations/env.py`, and then run:
+`src/epmt/epmt_migrations/env.py`, and then run from the `src/epmt/` directory:
 
 ```bash
 alembic revision --autogenerate -m "baseline"
 ```bash
 
-This created `migrations/versions/392efb1132ae_baseline.py`.
+This created `src/epmt/epmt_migrations/versions/392efb1132ae_baseline.py`.
 
 `setup_db` checks and applies this baseline migration if the database
 is empty.
@@ -37,13 +37,14 @@ Let's follow an example that shows how to add a column
 to the users table. We will use an SQLite local-file database.
 
 ```bash
-# use the appropriate settings template
-$ cp settings/settings_sqlite_localfile_sqlalchemy.py settings.py
+# from the repository root, use the appropriate settings template
+$ cp preset_settings/settings_sqlite_localfile_sqlalchemy.py src/epmt/settings.py
+$ cd src/epmt
 
 # now create a migration file
 $ alembic revision -m "add admin column to users table"
 Generating
-  /home/tushar/mm/epmt/build/epmt/migrations/versions/b1cf8c168491_add_admin_column_to_users_table.py ... done
+  epmt_migrations/versions/b1cf8c168491_add_admin_column_to_users_table.py ... done
 
 # Now edit the file, and add the following lines to upgrade and downgrade
 # functions in the generated file.
@@ -87,7 +88,7 @@ CREATE TABLE "users" (
 
 This only adds the column to the database. If you want to the column to be
 accessible in the object model, you WILL need to manually update the model
-definition in `orm/sqlalchemy/models.py`, and add something like:
+definition in `src/epmt/orm/sqlalchemy/models.py`, and add something like:
 
 ```bash
 class User(db.Model):

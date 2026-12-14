@@ -265,12 +265,6 @@ def main():
         foreground=False, post_process=False,
         no_analyze=False, retire=False)
 
-    # Gui PARSER
-    subparser.add_parser(
-        'gui',
-        help="Run the EPMT dashboard GUI",
-        description="gui a web-based dashboard accessible at: http://localhost:8050")
-
     # Drop PARSER
     drop_parser = subparser.add_parser(
         'drop',
@@ -393,8 +387,9 @@ def main():
     # Check PARSER
     subparser.add_parser(
         'check',
-        help='Verify EPMT Installation',
-        description="Check will verify basic epmt configuration and functionality.")
+        help='Report EPMT installation capabilities',
+        description="Report available installation capabilities. Missing capabilities do not cause "
+        "a nonzero exit status. Use epmt -vv check for technical diagnostics.")
 
     # Delete PARSER
     delete_parser = subparser.add_parser(
@@ -417,17 +412,6 @@ def main():
         nargs='*', metavar="jobids",
         help="Either keyword: jobs, unprocessed_jobs, unanalyzed_jobs, refmodels, procs/processes, "
         "thread_metrics, op_metrics, job_proc_tags or list job IDs to search for")
-
-    # Notebook PARSER
-    notebook_parser = subparser.add_parser(
-        'notebook',
-        help="Start iPython Notebook environment",
-        description="Perform programmatic, interactive analyses of EPMT data in iPython")
-    notebook_parser.add_argument(
-        'epmt_cmd_args',
-        default=[], nargs='*', metavar="notebook_args",
-        help="Arguments to ipython notebook, **must** be preceded with double dash followed by a space, "
-        "i.e. epmt notebook -- --ip 0.0.0.0 --allow-root, see epmt notebook -- --help for more info")
 
     # Explore PARSER (mostly GFDL-specific)
     exp_explore_parser = subparser.add_parser(

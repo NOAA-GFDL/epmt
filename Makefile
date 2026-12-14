@@ -2,7 +2,7 @@
 
 # OS / python / SQLITE_VERSION
 OS_TARGET=rocky-8
-PYTHON_VERSION=3.10.20  # updated from 3.9.25 (drop EOL Python 3.9)
+PYTHON_VERSION=3.14.11
 SQLITE_YEAR=2025
 SQLITE_VERSION=3490100
 
@@ -25,9 +25,9 @@ DOCKER_BUILD:=docker build -f
 #DOCKER_BUILD:=docker build --no-cache -f
 #DOCKER_BUILD:=docker -D build --no-cache -f
 
-# minimal-metrics epmt project url. contains epmt, epmt-dash, and papiex srcs
+# minimal-metrics epmt project url. contains epmt and papiex srcs
 MM_SRC_URL_BASE=https://gitlab.com/minimal-metrics-llc/epmt
-# NOAA-GFDL github url. contains epmt, epmt-dash, and papiex srcs
+# NOAA-GFDL github url. contains epmt and papiex srcs
 NOAAGFDL_SRC_URL_BASE=https://github.com/noaa-gfdl
 
 # papiex details
@@ -42,20 +42,8 @@ CONFIG_PAPIEX_DEBUG?=y
 
 # epmt details
 EPMT_VERSION=$(shell python3 -c "exec(open('src/epmt/epmtlib.py').read().split('def ')[0]); from packaging.version import Version; print(Version(__version__))")
-EPMT_RELEASE=epmt-$(EPMT_VERSION)-$(OS_TARGET).tgz
-EPMT_FULL_RELEASE=EPMT-release-$(EPMT_VERSION)-$(OS_TARGET).tgz
 EPMT_PYTHON_FULL_RELEASE=epmt-$(EPMT_VERSION).tar.gz
 EPMT_INSTALL_PATH=/opt/minimalmetrics
-EPMT_INSTALL_PREFIX=$(EPMT_INSTALL_PATH)/epmt-$(EPMT_VERSION)/epmt-install
-
-# <root>/src/epmt/ui submodule details
-EPMT_DASH_SRC_BRANCH=main
-EPMT_DASH_SRC_TARBALL=epmt-dash-$(EPMT_DASH_SRC_BRANCH).tar.gz
-EPMT_DASH_SRC_URL=$(NOAAGFDL_SRC_URL_BASE)/epmt-dash/archive/$(EPMT_DASH_SRC_BRANCH).tar.gz
-EPMT_DASH_SRC=src/epmt/ui
-
-## other details
-#PYINSTALLER_DIST_DIR=epmt-install # does this make sense???
 
 # shell
 SHELL=/bin/bash
@@ -64,12 +52,11 @@ PWD=$(shell pwd)
 .PHONY: default \\
 	epmt-build compile build lint \\
 	install-py3-conda install-py3-pyenv install-deps \\
-	dist python-dist dist-test docker-dist docker-dist-test \\
-	epmt-dash \\
+	python-dist docker-dist \\
 	papiex-dist \\
-	epmt-full-release check-release \\
+	build-check-release check-release \\
 	release \\
-	clean-extra clean-all clean distclean dashclean dockerclean papiexclean \\
+	clean-extra clean-all clean distclean dockerclean papiexclean \\
 	check check-epmt-check check-integration-tests check-unittests
 
 # general
@@ -109,88 +96,26 @@ install-deps:
 	@echo "(install-deps) whoami: $(shell whoami)"
 	set -e ; \
 	pip3 install --upgrade pip ; \
-	pip3 install -r requirements.txt.py3 ; \
-	pip3 install -r $(EPMT_DASH_SRC)/requirements-ui.txt.py3 ;
-
-# This target runs pyinstaller, outputs a tarball with epmt + all dependencies included
-$(EPMT_RELEASE) dist:
-	@echo "(EPMT_RELEASE dist) whoami: $(shell whoami)"
-	@echo "WARNING removing directories: rm -rf epmt-install build"
-	rm -rf epmt-install build && mkdir -p epmt-install/epmt/epmtdocs
-	@echo "DONE removing epmt-install/ build/ and recreating epmt-install/epmt/epmt-docs"
-#	README
-	cp README.md src/README.md && echo "README.md copy went well"
-	@echo
-	@echo
-	@echo "**********************************************************"
-	@echo "*************** calling pyinstaller **********************"
-	@echo "**********************************************************"
-	pyinstaller --version
-#	@echo "pyinstaller --clean --noconfirm --distpath=epmt-install epmt.spec"
-#	pyinstaller --clean --noconfirm --distpath=epmt-install epmt.spec
-	@echo "WARNING NOT CLEAN: pyinstaller --noconfirm --distpath=epmt-install epmt.spec"
-	pyinstaller --noconfirm --distpath=epmt-install epmt.spec
-	@echo
-	@echo
-	@echo "**********************************************************"
-	@echo "****************** calling mkdocs ************************"
-	@echo "**********************************************************"
-#   add --dirty to the build call to utilize the cache when building docs
-	@echo "WARNING DIRTY: mkdocs build --dirty -f epmtdocs/mkdocs.yml"
-	mkdocs build --dirty -f epmtdocs/mkdocs.yml
-#	@echo "mkdocs build -f epmtdocs/mkdocs.yml"
-#	mkdocs build -f epmtdocs/mkdocs.yml
-	@echo
-	@echo
-	cp -Rp preset_settings epmt-install
-	cp -Rp notebooks epmt-install
-	cp -Rp src/epmt/epmt_migrations epmt-install/migrations
-	cp -pr src/epmt epmt-install
-#	examples
-	mkdir epmt-install/examples 
-	cp src/epmt/test/shell/epmt-example.*sh epmt-install/examples
-#	slurm
-	mkdir epmt-install/slurm 
-	cp utils/SLURM/slurm_task_*log_epmt.sh epmt-install/slurm 
-#	docs
-	cp -Rp epmtdocs/site epmt-install/epmt/epmtdocs
-	@echo
-	@echo
-	@echo "**********************************************************"
-	@echo "************* creating ${EPMT_RELEASE} *******************"
-	@echo "**********************************************************"
-	tar -czf $(EPMT_RELEASE) epmt-install
+	pip3 install -r requirements.txt.py3 ;
 
 # runs setuptools
-# note that this step requires EPMT_RELEASE and PAPIEX_RELEASE, but we don't explicitly state it here, b.c.
+# note that this step requires PAPIEX_RELEASE, but we don't explicitly state it here, b.c.
 # when we go in the docker container, the time-zone changes and therefore the timestamp comparison triggers re-making
 # targets that do not need to be remade
 python-dist:
+	set -e
+	cp README.md src/README.md
 	@echo "(python-dist) whoami: $(shell whoami)"
 	@echo "**********************************************************"
 	@echo "********** python3 -m build --sdist **********************"
 	@echo "**********************************************************"	
-	cd src && echo "GOOD: cd src" || echo "I FAILED: cd src" ; \
-	tar zxf ../$(PAPIEX_RELEASE) && echo "GOOD: tar -zxf ../PAPIEX_RELEASE" || echo "I FAILED: tar zxf ../PAPIEX_RELEASE" ; \
-	mkdir -p epmt/lib && cp -a papiex-epmt-install/lib/*.so* epmt/lib/ && echo "GOOD: cp papiex libs to epmt/lib" || echo "I FAILED: cp papiex libs to epmt/lib" ; \
-	pip3 install --quiet build && echo "GOOD: pip3 install build" || echo "I FAILED: pip3 install build" ; \
-	python3 -m build --sdist && echo "GOOD: python3 -m build --sdist" || echo "I FAILED: python3 -m build --sdist" ; \
-	chmod a+r dist/* && echo "GOOD: chmod a+r dist/*" || echo "I FAILED: chmod a+r dist/*"
-
-# creates a tarball containing test directories. If the test directory exists, clobber and re-create
-test-$(EPMT_RELEASE) dist-test:
-	@echo "(test-EPMT_RELEASE dist-test) whoami: $(shell whoami)"
-	@echo
-	@echo "WARNING recreating directories: epmt-install-tests"
-	rm -rf epmt-install-tests && mkdir epmt-install-tests
-	@echo "DONE recreating directories: rm -rf epmt-install-tests"
-	@echo
-	cp -Rp src/epmt/test epmt-install-tests
-	@echo "creating test-tarball in final location: test-${EPMT_RELEASE}"
-	tar -czf test-$(EPMT_RELEASE) epmt-install-tests
-	@echo
-	@echo "WARNING removing directory to clean up: rm -rf epmt-install-tests"
-	rm -rf epmt-install-tests
+	cd src
+	tar zxf ../$(PAPIEX_RELEASE)
+	mkdir -p epmt/lib
+	cp -a papiex-epmt-install/lib/*.so* epmt/lib/
+	pip3 install --quiet build
+	python3 -m build --sdist
+	chmod a+r dist/*
 
 # this target 1) builds an image with an environment in which we'd like to build our application
 # 2) builds that application within a running container of that image
@@ -213,53 +138,11 @@ docker-dist:
 	@echo
 	@echo " - docker run <STUFF> <use image built from Dockerfiles/Dockerfile.$(OS_TARGET)-epmt-build>"
 	@echo "       within a running container of the image we just built, now build the python application."
-	@echo "       i.e. running make dist python-dist dist-test inside $(OS_TARGET)-epmt-build"
+	@echo "       i.e. running make python-dist inside $(OS_TARGET)-epmt-build"
 	$(DOCKER_RUN) $(DOCKER_RUN_OPTS) --privileged \
 	--volume=$(PWD):$(PWD) \
 	-w $(PWD) $(OS_TARGET)-epmt-build:$(EPMT_VERSION) \
-	make --debug OS_TARGET=$(OS_TARGET) dist python-dist dist-test
-#   wait.... is this one of those ... "pip install it twice deals? commenting out for now..."
-#	make --debug OS_TARGET=$(OS_TARGET) dist python-dist $(EPMT_RELEASE) dist-test
-
-
-# tests distribution within a container
-docker-dist-test:
-	@echo "(docker-dist-test) whoami: $(shell whoami)"
-	$(DOCKER_RUN) $(DOCKER_RUN_OPTS) --privileged \
-	--volume=$(PWD):$(PWD) \
-	-w $(PWD) $(OS_TARGET)-epmt-build:$(EPMT_VERSION) \
-	make --debug OS_TARGET=$(OS_TARGET) dist-test
-
-
-# ----------- EPMT_DASH THINGS ---------- #
-epmt-dash: $(EPMT_DASH_SRC)
-	@echo "(epmt-dash) whoami: $(shell whoami)"
-
-$(EPMT_DASH_SRC): $(EPMT_DASH_SRC_TARBALL)
-	@echo "(EPMT_DASH_SRC) whoami: $(shell whoami)"
-	@echo " ------ GRAB EPMT-DASH SUBMODULE (UI) ------- "
-	@echo   "EPMT_DASH_SRC_TARBALL = ${EPMT_DASH_SRC_TARBALL}"
-	@echo   "EPMT_DASH_SRC_BRANCH  = ${EPMT_DASH_SRC_BRANCH}"
-	@echo   "EPMT_DASH_SRC_URL     = ${EPMT_DASH_SRC_URL}"
-	@echo
-	@echo
-	echo "untarring ${EPMT_DASH_SRC_TARBALL}" ; \
-	tar zxf $(EPMT_DASH_SRC_TARBALL) ; \
-	mv `tar ztf ${EPMT_DASH_SRC_TARBALL} | head -1` $(EPMT_DASH_SRC) ; \
-	echo "top-level dir contents of EPMT_DASH_SRC=${EPMT_DASH_SRC}..." ; \
-	ls $(EPMT_DASH_SRC) ; \
-	echo "making symbolic link to epmt/ui/docs/index.md" ; \
-	cd epmtdocs/docs && \
-	ln -s ../../$(EPMT_DASH_SRC)/docs/index.md index.md || \
-	echo "symbolic link creation failed. but it's OK." ; \
-	cd -
-
-$(EPMT_DASH_SRC_TARBALL):
-	@echo "(EPMT_DASH_SRC_TARBALL) whoami: $(shell whoami)"
-	echo "grabbing epmt-dash via curl" ; \
-	curl -L --fail --retry 3 --retry-delay 5 -o $(EPMT_DASH_SRC_TARBALL) $(EPMT_DASH_SRC_URL) ; \
-	ls $(EPMT_DASH_SRC_TARBALL) ; \
-# ----------- \end EPMT_DASH THINGS ---------- #
+	make --debug OS_TARGET=$(OS_TARGET) python-dist
 
 
 # ----------- PAPIEX THINGS ---------- #
@@ -308,28 +191,14 @@ $(PAPIEX_SRC_TARBALL):
 # ----------- \end PAPIEX THINGS ---------- #
 
 
-# ----------- EPMT_FULL_RELEASE THINGS ---------- #
-epmt-full-release: $(EPMT_FULL_RELEASE)
-	@echo "(epmt-full-release) whoami: $(shell whoami)"
-
-$(EPMT_FULL_RELEASE): $(EPMT_RELEASE) test-$(EPMT_RELEASE) $(PAPIEX_RELEASE)
-	@echo "(EPMT_FULL_RELEASE) whoami: $(shell whoami)"
-	@echo "Making EPMT $(EPMT_VERSION) for $(OS_TARGET): $^"
-	tar -cvzf $(EPMT_FULL_RELEASE) $(notdir $^)
-	@echo
-	@echo "$(EPMT_FULL_RELEASE) build complete!"
-	@echo
-
-build-check-release: $(EPMT_FULL_RELEASE)
+build-check-release:
 	@echo "(build-check-release) whoami: $(shell whoami)"
-	@echo "creating an all-included testing environment / delivery tarball"
+	@echo "creating a testing environment for the Python package"
 	$(DOCKER_BUILD) Dockerfiles/Dockerfile.$(OS_TARGET)-epmt-test-release \
 	-t $(OS_TARGET)-epmt-test-release:$(EPMT_VERSION) \
-	--build-arg epmt_version=$(EPMT_VERSION) \
 	--build-arg install_path=$(EPMT_INSTALL_PATH) \
-	--build-arg install_prefix=$(EPMT_INSTALL_PREFIX) \
-	--build-arg epmt_full_release=$(EPMT_FULL_RELEASE) \
 	--build-arg epmt_python_full_release=$(EPMT_PYTHON_FULL_RELEASE) \
+	--build-arg papiex_release=$(PAPIEX_RELEASE) \
 	--build-arg sqlite_version=$(SQLITE_VERSION) \
 	--build-arg sqlite_year=$(SQLITE_YEAR) \
 	--build-arg python_version=$(PYTHON_VERSION) .
@@ -369,7 +238,7 @@ check-release:
 	echo "" ; \
 	echo "" ; \
 	echo "" && echo "------ epmt -vv check ------" && epmt -vv check \
-	|| echo "epmt -vv check failure guard, keep going" ; \
+	|| exit $$? ; \
 	echo "" ; \
 	echo "" ; \
 	echo "" && echo "------ epmt -vv unittest ------" && epmt -vv unittest \
@@ -381,7 +250,6 @@ check-release:
 	echo ""'
 	@echo
 	@echo
-# ----------- \end EPMT_FULL_RELEASE THINGS ---------- #
 
 
 # ----------- release targets ---------- #
@@ -393,20 +261,12 @@ release:
 	$(MAKE) clean-all
 	@echo
 	@echo
-	@echo " ------ MAKE : epmt-dash / DASH ------- "
-	$(MAKE) epmt-dash
-	@echo
-	@echo
 	@echo " ------ MAKE : papiex-dist / PAPIEX ------- "
 	$(MAKE) papiex-dist
 	@echo
 	@echo
 	@echo " ------ MAKE : docker-dist / DIST ------- "
 	$(MAKE) docker-dist
-	@echo
-	@echo
-	@echo " ------ MAKE : epmt-full-release / FULL-RELEASE ------- "
-	$(MAKE) epmt-full-release
 	@echo
 	@echo
 	@echo " ------ MAKE : build-check-release / CHECK-RELEASE ------- "
@@ -422,7 +282,7 @@ release:
 
 
 # ----------- CLEANING ---------- #
-clean-extra: clean-all papiexclean dashclean
+clean-extra: clean-all papiexclean
 	@echo "(clean-extra) whoami: $(shell whoami)"
 
 clean-all: clean distclean dockerclean 
@@ -431,18 +291,12 @@ clean-all: clean distclean dockerclean
 clean:
 	@echo "(clean) whoami: $(shell whoami)"
 	- find . -type f \( -name "core" -or -name "*~" -or -name "*.pyc" -or -name "epmt.log" \) -exec rm -f {} \;
-	- rm -rf $(EPMT_DASH_SRC)/__pycache__ __pycache__ build epmt-install epmt-install-tests .venv374
+	- rm -rf __pycache__ build .venv374
 
 distclean:
 	@echo "(distclean) whoami: $(shell whoami)"
-	- rm -f settings.py $(EPMT_RELEASE) test-$(EPMT_RELEASE) $(EPMT_FULL_RELEASE) src/dist/*
+	- rm -f settings.py src/dist/*
 	- rm -rf epmtdocs/site 
-
-dashclean:
-	@echo "(dashclean) whoami: $(shell whoami)"
-	- rm -rf $(EPMT_DASH_SRC)
-	- rm -f $(EPMT_DASH_SRC_TARBALL)
-	- rm -f epmtdocs/docs/index.md
 
 dockerclean:
 	@echo "(dockerclean) whoami: $(shell whoami)"
