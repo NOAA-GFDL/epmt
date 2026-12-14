@@ -1,7 +1,7 @@
 # Copilot Instructions for EPMT
 
 ## Project Overview
-EPMT (Experiment Performance Monitoring Tool) is a Python 3.9+ package for
+EPMT (Experiment Performance Monitoring Tool) supports Python 3.11 through 3.14 for
 tracking and analyzing HPC job performance data.  It supports SQLite
 (in-memory) and PostgreSQL backends via SQLAlchemy.
 
@@ -79,7 +79,7 @@ Integration tests in `src/epmt/test/integration/` use `conftest.py` helpers:
 
 ### SLURM Tests
 SLURM integration tests require running daemons (slurmctld, slurmd, munged).
-The Docker release image has SLURM binaries but does NOT start daemons
+The Docker test image has SLURM binaries but does NOT start daemons
 automatically.  `_slurm_available()` checks via `sinfo -N --noheader`, not
 just `command -v`.
 

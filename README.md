@@ -7,7 +7,7 @@ can also be used to analyze data in independently launched Jupyter notebooks.
 
 [![readthedocs](https://app.readthedocs.org/projects/epmt/badge/?version=latest&style=flat)](https://epmt.readthedocs.io/en/latest/)
 [![codecov](https://codecov.io/gh/NOAA-GFDL/epmt/branch/main/graph/badge.svg)](https://codecov.io/gh/NOAA-GFDL/epmt)
-[![pylint](https://img.shields.io/badge/pylint-%E2%89%A58.7-brightgreen)](https://github.com/NOAA-GFDL/epmt/actions/workflows/build_and_test_epmt.yml)
+[![pylint](https://img.shields.io/badge/pylint-%E2%89%A58.7-brightgreen)](https://github.com/NOAA-GFDL/epmt/actions/workflows/pylint.yml)
 [![weekly_cache_builds](https://github.com/NOAA-GFDL/epmt/actions/workflows/weekly_cache_builds.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/weekly_cache_builds.yml)
 [![build_conda](https://github.com/NOAA-GFDL/epmt/actions/workflows/build_conda.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/build_conda.yml?query=branch%3Amain)
 [![markdown lint](https://github.com/NOAA-GFDL/epmt/actions/workflows/md_lint.yml/badge.svg)](https://github.com/NOAA-GFDL/epmt/actions/workflows/md_lint.yml)
@@ -28,9 +28,10 @@ Python 3.11 through 3.14 is supported. Build, test, and publishing pipelines use
 Python 3.14. New Conda environments can use Python 3.14 without changing the
 environment file.
 
-These are not-yet *fully* functional installations, as `epmt` was designed in an era where virtual environments
-were not as ubiquitous as they are today. For full-featured build/installation approaches, consult the
-`Makefile`, `.github/workflows`, and [`DEVELOPER.md`](./DEVELOPER.md)
+Collection requires papiex's native libraries, supplied by the Conda environment
+below. A Python-only pip installation can analyze previously collected data.
+See the [installation guide](https://epmt.readthedocs.io/en/latest/INSTALL.html) and
+[`DEVELOPER.md`](./DEVELOPER.md) for configuration and diagnostics.
 
 ### With `conda` (recommended)
 

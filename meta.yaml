@@ -27,7 +27,6 @@ requirements:
     - python>=3.11,<3.15
     - sqlite>=3.49
     - conda-forge::alembic
-    - conda-forge::flask
     - conda-forge::kneed
     - conda-forge::numpy>=2,<3
     - conda-forge::pandas>=2.2.2,<3

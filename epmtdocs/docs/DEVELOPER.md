@@ -29,7 +29,9 @@ For installation and quick-start instructions, see [README.md](./README.md).
   - [Cache Invalidation Gap vs. `make`](#cache-invalidation-gap-vs-make)
   - [Forcing a Rebuild](#forcing-a-rebuild)
   - [Weekly Pre-warming](#weekly-pre-warming)
+- [Local Testing Safety](#local-testing-safety)
 - [Troubleshooting](#troubleshooting)
+  - [Parallel Submission on Python 3.14](#parallel-submission-on-python-314)
   - [Virtual Environments:](#virtual-environments)
   - [Common Error Messages](#common-error-messages)
     - [`version GLIBC_x.xx not found`](#version-glibc_xxx-not-found)
@@ -59,23 +61,23 @@ $ cat src/epmt/epmt_default_settings.py
 
 ### Environment Variables
 
-The following variables replace, at run-time, the values in the `db_params` dictionary found in `settings.py`:
+Set `EPMT_DB_URL` before starting EPMT to override `db_params["url"]` in
+`settings.py`. Use a complete SQLAlchemy connection URL, for example:
 
-```text
-EPMT_DB_PROVIDER
-EPMT_DB_USER
-EPMT_DB_PASSWORD
-EPMT_DB_HOST
-EPMT_DB_DBNAME
-EPMT_DB_FILENAME
+```bash
+export EPMT_DB_URL="sqlite:///$(pwd)/epmt.sqlite"
 ```
+
+For account-specific PostgreSQL examples, see
+[multiple database users](https://epmt.readthedocs.io/en/latest/db-multiple-users.html).
+The legacy individual `EPMT_DB_*` fields do not construct a connection URL.
 
 ### Getting Current Configuration Information
 
 You can examine all current settings by passing the `--help` option:
 
 ```bash
-$ ./epmt --help
+$ epmt --help
 usage: epmt [-n] [-d] [-h] [-a] [--drop]
             [epmt_cmd] [epmt_cmd_args [epmt_cmd_args ...]]
 
@@ -90,24 +92,19 @@ optional arguments:
   -a, --auto     Do start/stop when running
   --drop         Drop all tables/data and recreate before importing
 
-settings.py (overridden by below env. vars):
-db_params               {'host': 'localhost', 'password': 'example', 'user': 'postgres', 'dbname': 'EPMT', 'provider': 'postgres'}
-debug                   False                                                   
-input_pattern           *-papiex-[0-9]*-[0-9]*.csv                              
-install_prefix          ../papiex-oss/papiex-oss-install/                       
-papiex_options          PERF_COUNT_SW_CPU_CLOCK                                 
-epmt_output_prefix      /tmp/epmt/                                              
-
-environment variables (overrides settings.py):
 ```
+
+The output also lists current settings, including `db_params` and the resolved
+`install_prefix`. For Conda installations, papiex is discovered in the active
+environment unless `EPMT_INSTALL_PREFIX` or an explicit setting overrides it.
 
 ## The Three Modes of `epmt`
 
 There are three modes to `epmt` usage; data collection, data submission, and data analysis. Each
 has different dependencies:
 
-- **Collection** requires Python 2.6 or higher, and compiled [`papiex`](https://github.com/noaa-gfdl/papiex)
-libraries for process tagging
+- **Collection** requires a supported Python (3.11 through 3.14) and native
+  [`papiex`](https://github.com/NOAA-GFDL/papiex) libraries, supplied by Conda-forge.
 - **Submission** requires Python packages for SQL and database interactions (`sqlalchemy`, `sqlite`, `postgres`)
 - **Analysis** can use independently launched Jupyter notebooks.
 
@@ -207,19 +204,18 @@ epilog, ***with the exception of the trailing submit statement.***
 
 ```bash
 $ SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
-$ srun -n1 \\
-    --task-prolog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh \\
-    --task-epilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
-$ sleep 1
+$ srun -n1 \
+    --task-prolog="${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh" \
+    --task-epilog="${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh" \
+    sleep 1
 ```
 
 For this job to work using `sbatch`, make the following modifications in
 `slurm.conf`, substituting the appropriate checkout path:
 
-```bash
-SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
-TaskProlog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh
-TaskEpilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
+```text
+TaskProlog=/path/to/epmt-checkout/utils/SLURM/slurm_task_prolog_epmt.sh
+TaskEpilog=/path/to/epmt-checkout/utils/SLURM/slurm_task_epilog_epmt.sh
 ```
 
 If this fails, the `papiex` installation is likely either missing or
@@ -356,6 +352,8 @@ $ epmt submit
 EPMT's Python API can be used in independently launched Jupyter notebooks.
 EPMT does not launch notebook servers or kernels; see the
 [Jupyter documentation](https://docs.jupyter.org/en/latest/running.html) for launch instructions.
+The example notebooks require their sample datasets, and some cells delete jobs
+or models. Run them against a disposable database, not production data.
 If you are at GFDL, follow the
 [GFDL-specific Jupyter access instructions](https://www.gfdl.noaa.gov/access/)
 for workstation access and forwarding to PPAN.
@@ -406,9 +404,9 @@ job_pl_username         Foo.Bar
 ## Performance Metrics Data Dictionary
 
 `epmt` collects data both from the job runtime and the applications run in that
-environment. See the `src/epmt/models/` directory for fixed data stored related to each
+environment. See `src/epmt/orm/sqlalchemy/models.py` for fixed data stored related to each
 object. Metric data is stored differently; the data collector's data dictionary
-can be found in papiex-oss/README.md. At the time of this writing, it looked
+can be found in the [papiex repository](https://github.com/NOAA-GFDL/papiex). At the time of this writing, it looked
 like this:
 
 | Key                        | Scope    | Description                                             |
@@ -565,7 +563,29 @@ runs, skipping the expensive Docker compile steps. If the cache is missing (firs
 run, eviction, or new key), `docker_build_test.yml` falls back to building the
 artifact inline so the pipeline never silently skips a required build step.
 
+## Local Testing Safety
+
+Run full collection/submission tests and legacy example workloads only in a
+disposable container with a test-only database. Some fixtures use shared `/tmp`
+paths or delete fixed job IDs, and legacy workload cleanup can affect unrelated
+processes. In-memory SQLite alone does not isolate those filesystem/process
+effects. The isolation work is tracked in
+[issue #287](https://github.com/NOAA-GFDL/epmt/issues/287).
+
+Checkout-only developer-command regressions can be run without native workloads:
+
+```bash
+python -m pytest -q tests/test_developer_tools.py
+```
+
 ## Troubleshooting
+
+### Parallel Submission on Python 3.14
+
+For PostgreSQL submission, use `epmt submit --num-cpus 1 ...` on Python 3.14.
+Parallel workers currently cannot be serialized by the default `forkserver`
+start method; the multiprocessing/database lifecycle fix is tracked in
+[issue #288](https://github.com/NOAA-GFDL/epmt/issues/288).
 
 ### Virtual Environments
 

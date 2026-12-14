@@ -17,7 +17,7 @@ inside job scripts or batch system wrappers. For example:
 ```text
 eval `epmt source` in Bash or Csh
 eval `epmt source --slurm` for a SLURM prolog.
-```text
+```
 
 Two shell functions/aliases are created to pause/restart instrumentation:
 
@@ -25,7 +25,7 @@ Two shell functions/aliases are created to pause/restart instrumentation:
 ```text
 epmt_uninstrument - to pause automatic instrumentation
 epmt_instrument - to re-enable automatic instruction.
-```text
+```
 
 **SLURM USERS NOTE** Use in SLURM's prolog, requires a special syntax
 enabled here with the -s or --slurm option. For more info, see:
@@ -95,7 +95,7 @@ job_pl_start_ts         2019-12-31 07:54:06.222683-05:00
 job_pl_submit_ts        2019-12-31 07:54:06.222683-05:00                        
 job_pl_username         Jeffrey.Durachta                                        
 job_tags                {'exp_name': 'ESM4_hist-piAer_D1', 'exp_component': 'ocean_cobalt_sfc', 'exp_time': '19090101', 'atm_res': 'c96l49', 'ocn_res': '0.5l75', 'script_name': 'ESM4_hist-piAer_D1_ocean_cobalt_sfc_19090101'}
-```text
+```
 
 ### Dump Job metadata in database
 
@@ -149,7 +149,7 @@ usertime                  276883051
 vol_ctxsw                 121339              
 wchar                     29175525734         
 write_bytes               27895468032
-```text
+```
 
 ### Dump job metadata file
 
@@ -164,12 +164,12 @@ job_pl_env              {'GOPATH': '/home/tushar/devhome/go', 'rvm_version': '1.
 job_pl_id               kernel-build-20190606-150222                            
 job_pl_start_ts         2019-06-06 15:02:22.541326                              
 job_pl_submit_ts        2019-06-06 15:02:22.541326 
-```text
+```
 
 You can pass the ***-k*** key switch and a requested key parameter also.
 
 ```text
 ./epmt dump -k job_tags sample/ppr-batch-sow3/1909/2587750.tgz 
 {'exp_name': 'ESM4_hist-piAer_D1', 'exp_component': 'ocean_cobalt_sfc', 'exp_time': '19090101', 'atm_res': 'c96l49', 'ocn_res': '0.5l75', 'script_name': 'ESM4_hist-piAer_D1_ocean_cobalt_sfc_19090101'}
-```text
+```
 <!-- markdownlint-enable MD013 -->
