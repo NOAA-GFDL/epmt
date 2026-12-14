@@ -21,7 +21,6 @@ eval `epmt source --slurm` for a SLURM prolog.
 
 Two shell functions/aliases are created to pause/restart instrumentation:
 
-
 ```text
 epmt_uninstrument - to pause automatic instrumentation
 epmt_instrument - to re-enable automatic instruction.
