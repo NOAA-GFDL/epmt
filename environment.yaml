@@ -24,11 +24,12 @@ dependencies:
   - python>=3.11,<3.15
   - sqlite>=3.49           # epmt's DB layer requires SQLite >= 3.49
 
-  # --- runtime dependencies (mirrors src/pyproject.toml) -----------------
+  # --- runtime dependencies ----------------------------------------------
   - conda-forge::alembic
   - conda-forge::kneed
   - conda-forge::numpy>=2,<3
   - conda-forge::pandas>=2.2.2,<3
+  - conda-forge::papiex==2.3.16
   - conda-forge::plotly
   - conda-forge::psycopg2          # conda-forge ships psycopg2 (not -binary)
   - conda-forge::py-cpuinfo
