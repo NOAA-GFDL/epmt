@@ -1,5 +1,5 @@
-# CI/Docker convenience file — installs ALL direct dependencies
-# (runtime + every optional extra).  Transitive dependencies are
+# CI/Docker convenience file — installs ALL direct dependencies and build tools
+# (runtime + every optional extra + offline packaging). Transitive dependencies are
 # resolved automatically by pip and are intentionally omitted.
 #
 # The canonical dependency specification lives in src/pyproject.toml.
@@ -22,6 +22,11 @@ scikit-learn
 scipy
 six
 SQLAlchemy>=2,<3
+
+# -- offline distribution build ---------------------------------------------
+build
+setuptools>=80.9
+wheel>=0.29.0
 
 # -- devtest (linting / static analysis) ---------------------------------------
 pylint

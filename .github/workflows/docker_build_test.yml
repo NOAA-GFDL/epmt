@@ -26,9 +26,7 @@ jobs:
       matrix:
         db_backend: [sqlite, postgres]
     env:
-      # Override docker run options for non-interactive CI
-      # Papiex Makefile default is "--rm -it", but -it causes "not a TTY" error
-      # Keep --rm for cleanup, remove -it for non-interactive mode
+      # Override Docker run options for non-interactive CI.
       DOCKER_RUN_OPTS: "--rm"
       OS_TARGET: "rocky-8"
       # Values from giovtorres/slurm-docker-cluster .env file
@@ -41,8 +39,6 @@ jobs:
       PYTHON_VERSION: "3.14.11"
       SQLITE_VERSION: "3490100"
       SQLITE_YEAR: "2025"
-      # Tarball source identifiers — must match Makefile and weekly_tarball_build.yml
-      PAPIEX_VERSION: "2.3.16"
 
     steps:
       - uses: actions/checkout@v7
@@ -98,32 +94,6 @@ jobs:
 
       - name: Clean all
         run: make --debug OS_TARGET=${OS_TARGET} clean-all
-
-      # ── papiex tarball: cached across runs ────────────────────────────────
-      # Cache key: version + OS target.  Update PAPIEX_VERSION (env + Makefile)
-      # to invalidate.  The weekly_tarball_build workflow pre-warms this cache
-      # every Monday; the build below is a fallback for cache misses.
-      # clean-all does not remove papiex-epmt-*.tgz, so a restored cache
-      # survives it.
-      - name: Check Cache for papiex tarball
-        id: cache-papiex
-        uses: actions/cache@v5
-        with:
-          path: papiex-epmt-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}.tgz
-          key: papiex-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}
-
-      - name: Build papiex-dist
-        if: steps.cache-papiex.outputs.cache-hit != 'true'
-        run: make --debug OS_TARGET=${OS_TARGET} DOCKER_RUN_OPTS="${DOCKER_RUN_OPTS}" papiex-dist
-
-      - name: Verify papiex tarball exists
-        run: |
-          TARBALL="papiex-epmt-${PAPIEX_VERSION}-${OS_TARGET}.tgz"
-          if [ ! -f "${TARBALL}" ]; then
-            echo "::error::Papiex tarball '${TARBALL}' not found."
-            exit 1
-          fi
-          echo "Papiex tarball '${TARBALL}' exists."
 
       # ── epmt-build image: cached across runs ──
       # This image contains the build environment (OS packages, sqlite, Python,
@@ -191,9 +161,9 @@ jobs:
         uses: actions/cache@v5
         with:
           path: /tmp/test-release-image.tar
-          key: test-release-${{ env.OS_TARGET }}-py${{ env.PYTHON_VERSION }}-sqlite${{ env.SQLITE_VERSION }}-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test-release', 'requirements.txt.py3') }}-${{ github.sha }}
+          key: test-release-${{ env.OS_TARGET }}-py${{ env.PYTHON_VERSION }}-sqlite${{ env.SQLITE_VERSION }}-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test-release', 'requirements.txt.py3', 'ci/install_papiex.sh') }}-${{ github.sha }}
           restore-keys: |
-            test-release-${{ env.OS_TARGET }}-py${{ env.PYTHON_VERSION }}-sqlite${{ env.SQLITE_VERSION }}-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test-release', 'requirements.txt.py3') }}-
+            test-release-${{ env.OS_TARGET }}-py${{ env.PYTHON_VERSION }}-sqlite${{ env.SQLITE_VERSION }}-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test-release', 'requirements.txt.py3', 'ci/install_papiex.sh') }}-
 
       - name: Load cached test-release image for layer reuse
         run: |
@@ -224,7 +194,6 @@ jobs:
             -t ${OS_TARGET}-epmt-test-release:${EPMT_VERSION} \
             --build-arg install_path=${EPMT_INSTALL_PATH} \
             --build-arg epmt_python_full_release=${EPMT_PYTHON_FULL_RELEASE} \
-            --build-arg papiex_release=papiex-epmt-${PAPIEX_VERSION}-${OS_TARGET}.tgz \
             --build-arg sqlite_version=${SQLITE_VERSION} \
             --build-arg sqlite_year=${SQLITE_YEAR} \
             --build-arg python_version=${PYTHON_VERSION} .

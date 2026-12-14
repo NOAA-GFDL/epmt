@@ -75,8 +75,6 @@ where = ["."]
 
 [tool.setuptools.package-data]
 epmt = [
-    "lib/*.so*",
-
     "alembic.ini",
     "preset_settings/*.py",
 

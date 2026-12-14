@@ -15,7 +15,7 @@ concurrency:
 # ── Speed-up notes ────────────────────────────────────────────────────
 # • Python and SQLite source builds are cached via actions/cache so they
 #   are only compiled on the first run (or when versions change).
-#   The weekly_tarball_build workflow pre-warms this cache every Monday.
+#   The weekly_cache_builds workflow pre-warms this cache every Monday.
 # • Further ideas:
 #   1. Cache pip downloads: restore PIP_CACHE_DIR with actions/cache.
 #   2. Pre-build a Rocky 8 container image with all deps pre-installed.
@@ -45,13 +45,11 @@ jobs:
           --health-retries 5
 
     env:
-      # Build environment versions — must match Makefile and weekly_tarball_build.yml
+      # Build environment versions — must match Makefile and weekly_cache_builds.yml
       PYTHON_VERSION: "3.14.11"
       SQLITE_VERSION: "3490100"
       SQLITE_YEAR: "2025"
-      # Tarball source identifiers — must match Makefile and weekly_tarball_build.yml
-      PAPIEX_VERSION: "2.3.16"
-      OS_TARGET: "rocky-8"
+      EPMT_INSTALL_PREFIX: "/opt/papiex"
       # SLURM version — must match docker_build_test.yml
       SLURM_TAG: "slurm-25-05-3-1"
 
@@ -76,7 +74,7 @@ jobs:
 
       # ── Python + SQLite from source: cached across runs ───────────────
       # Cache key includes both versions so bumping either triggers a
-      # rebuild.  The weekly_tarball_build workflow pre-warms this cache
+      # rebuild.  The weekly_cache_builds workflow pre-warms this cache
       # every Monday; the build steps below are a fallback for misses.
       - name: Cache Python and SQLite builds
         id: cache-python-sqlite
@@ -129,22 +127,8 @@ jobs:
         run: |
           python3 -m pip install -r requirements.txt.py3
 
-      # ── papiex tarball (OUTSIDE_DOCKER): cached across runs ────────────────
-      # Cache key: version + OS target + "outside-docker" suffix to distinguish
-      # from the Docker-built variant cached by docker_build_test.
-      # The weekly_tarball_build workflow pre-warms this cache every Monday;
-      # the build below is a fallback for cache misses.
-      - name: Check Cache for papiex tarball (OUTSIDE_DOCKER)
-        id: cache-papiex
-        uses: actions/cache@v5
-        with:
-          path: papiex-epmt-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}.tgz
-          key: papiex-outside-docker-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}
-
-      - name: make papiex tarball
-        if: steps.cache-papiex.outputs.cache-hit != 'true'
-        run: |
-          make OUTSIDE_DOCKER='YUP' papiex-dist
+      - name: Install packaged papiex
+        run: bash ci/install_papiex.sh "$EPMT_INSTALL_PREFIX"
 
       - name: make epmt pip-packaging
         run: |
@@ -154,14 +138,6 @@ jobs:
         run: |
           ls src/dist/epmt*gz
           python3 -m pip install src/dist/epmt*gz
-
-      - name: create links to papiex executables, adjust path
-        run: |
-          SITE_PACKAGES=$(python3 -c "import site; print(site.getsitepackages()[0])")
-          mkdir -p ${SITE_PACKAGES}/papiex-epmt-install
-          ln -s  ${SITE_PACKAGES}/epmt/lib ${SITE_PACKAGES}/papiex-epmt-install/
-          ln -s  ${SITE_PACKAGES}/epmt/bin ${SITE_PACKAGES}/papiex-epmt-install/
-          export PATH='/usr/bin:${PATH}:/usr/local/libexec:/usr/local/bin'
 
       - name: Configure epmt to use PostgreSQL
         if: matrix.db_backend == 'postgres'

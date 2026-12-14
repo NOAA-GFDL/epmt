@@ -1,2 +1,2 @@
-recursive-include papiex-epmt-install/lib *.so*
-recursive-include epmt/lib *.so*
+# Older builds may retain native libraries in egg-info/SOURCES.txt.
+global-exclude *.so*

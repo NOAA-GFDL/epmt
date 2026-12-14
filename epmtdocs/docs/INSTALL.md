@@ -48,17 +48,28 @@ technical diagnostics. See the [developer guide](DEVELOPER.md) for configuration
 
 ## Build the Python distribution
 
-From the repository root on Rocky Linux 8, build the native collector and then
-the Python source distribution:
+Install the Python build tools once, then build the source distribution from
+the repository root:
 
 ```bash
-make papiex-dist
+python -m pip install build 'setuptools>=80.9' wheel
 make python-dist
 python -m pip install src/dist/epmt-*.tar.gz
 ```
 
-The native collector build requires Docker by default. To build it directly
-in a suitably provisioned environment, use `make OUTSIDE_DOCKER=YUP papiex-dist`.
+With the build tools installed, `make python-dist` needs neither network access
+nor a C compiler. It does not bundle native libraries. For collection, install
+the prebuilt collector separately:
+
+```bash
+conda install conda-forge::papiex==2.3.16
+```
+
+CI and the test-release images use `ci/install_papiex.sh` to install this package
+and its native dependencies into a dedicated prefix without installing or
+changing Python. Set `EPMT_INSTALL_PREFIX` to that prefix when it is separate
+from the active Conda environment. No papiex source build or archive is required.
+
 `make docker-dist` builds the Python distribution inside the retained Docker
 build environment. The `build_conda.yml` workflow checks the local Conda recipe;
 Conda publishing is managed separately through conda-forge.

@@ -42,6 +42,9 @@ dependencies:
   - conda-forge::sqlalchemy>=2,<3
 
   # --- dev / test extras -------------------------------------------------
+  - conda-forge::python-build
+  - conda-forge::setuptools>=80.9
+  - conda-forge::wheel>=0.29.0
   - conda-forge::pytest
   - conda-forge::pytest-cov
   - conda-forge::pylint

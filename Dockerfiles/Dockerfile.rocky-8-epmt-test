@@ -2,14 +2,13 @@ ARG epmt_version
 FROM rocky-8-epmt-build:${epmt_version}
 
 ARG epmt_python_full_release
-ARG papiex_release
 ARG settings=settings_sqlite_inmem_sqlalchemy.py
+COPY ci/install_papiex.sh /tmp/install_papiex.sh
+RUN bash /tmp/install_papiex.sh /opt/papiex && rm /tmp/install_papiex.sh
+ENV EPMT_INSTALL_PREFIX=/opt/papiex
 COPY src/dist/${epmt_python_full_release} /tmp/
-COPY ${papiex_release} /tmp/
 RUN python3 -m pip install /tmp/${epmt_python_full_release} \
-    && SITE_PACKAGES=$(python3 -c "import site; print(site.getsitepackages()[0])") \
-    && tar zxf /tmp/${papiex_release} -C ${SITE_PACKAGES} \
-    && rm -f /tmp/${epmt_python_full_release} /tmp/${papiex_release}
+    && rm -f /tmp/${epmt_python_full_release}
 COPY preset_settings/${settings} /tmp/epmt-settings.py
 RUN SITE_PACKAGES=$(python3 -c "import site; print(site.getsitepackages()[0])") \
     && cp /tmp/epmt-settings.py ${SITE_PACKAGES}/epmt/settings.py

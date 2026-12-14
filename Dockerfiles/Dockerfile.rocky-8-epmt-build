@@ -44,8 +44,6 @@ RUN ldconfig
 RUN python3 -V
 RUN pip3 install --upgrade pip
 
-RUN yum install -y gcc-c++
-
 COPY requirements.txt.py3 /tmp/
 RUN pip3 install -r /tmp/requirements.txt.py3
 

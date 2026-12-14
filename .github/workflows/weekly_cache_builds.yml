@@ -2,7 +2,7 @@ name: weekly_cache_builds
 
 on:
   schedule:
-    # Build and cache tarballs every Monday at 6am UTC so that PR runs can
+    # Build and cache images and Python/SQLite every Monday at 6am UTC so PR runs can
     # restore them from cache and skip the expensive download/compile steps.
     - cron: '0 6 * * 1'
   ## DEBUG: uncomment these lines if one needs to run sooner, rather than later
@@ -67,62 +67,19 @@ jobs:
           path: /tmp/slurm-cluster-image.tar
           key: slurm-cluster-${{ env.IMAGE_TAG }}-${{ env.SLURM_TAG }}-v${{ env.SLURM_CLUSTER_TAG }}
 
-  build-tarballs:
-    runs-on: ubuntu-latest
-    env:
-      OS_TARGET: "rocky-8"
-      # Override docker run options for non-interactive CI.
-      # Papiex Makefile default is "--rm -it", but -it causes "not a TTY" error.
-      DOCKER_RUN_OPTS: "--rm"
-      # Tarball source identifiers — update these to invalidate their caches.
-      PAPIEX_VERSION: "2.3.16"
-
-    steps:
-      - uses: actions/checkout@v7
-
-      # ── papiex ────────────────────────────────────────────────────────────
-      # Downloads papiex source and compiles it inside a Docker container,
-      # producing papiex-epmt-{VERSION}-{OS_TARGET}.tgz.  Always built fresh
-      # here to verify the build still works; the tarball is cached for
-      # docker_build_test.
-      #
-      # Cache invalidation: update PAPIEX_VERSION in the env section above
-      # (and in the Makefile) when a new papiex release is needed.
-      - name: Build papiex-dist
-        run: make --debug OS_TARGET=${OS_TARGET} DOCKER_RUN_OPTS="${DOCKER_RUN_OPTS}" papiex-dist
-
-      - name: Verify papiex tarball exists
-        run: |
-          TARBALL="papiex-epmt-${PAPIEX_VERSION}-${OS_TARGET}.tgz"
-          if [ ! -f "${TARBALL}" ]; then
-            echo "::error::Papiex tarball '${TARBALL}' not found after build."
-            exit 1
-          fi
-          echo "Papiex tarball '${TARBALL}' exists."
-
-      # Save the compiled tarball so docker_build_test can restore it and
-      # skip the Docker-based papiex compilation entirely.
-      - name: Cache papiex tarball
-        uses: actions/cache/save@v5
-        with:
-          path: papiex-epmt-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}.tgz
-          key: papiex-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}
-
-  # ── container-cached tarballs (for build_and_test_epmt) ───────────────
+  # ── container-cached Python/SQLite (for build_and_test_epmt) ─────────
   # build_and_test_epmt runs inside a rockylinux:8 container, which gives
   # actions/cache a different workspace path (/__w/...) than the host
   # runner (/home/runner/work/...).  The cache version hash includes the
   # absolute path, so caches saved from a non-container job are invisible
   # to a container job (and vice-versa).  This job runs in the same kind
   # of container so its caches match what build_and_test_epmt expects.
-  build-container-cached-tarballs:
+  build-python-sqlite:
     runs-on: ubuntu-latest
     container:
       image: rockylinux:8
       options: --privileged
     env:
-      OS_TARGET: "rocky-8"
-      PAPIEX_VERSION: "2.3.16"
       # Build environment versions — must match Makefile and build_and_test_epmt.yml
       PYTHON_VERSION: "3.14.11"
       SQLITE_VERSION: "3490100"
@@ -134,29 +91,9 @@ jobs:
       - name: Install build dependencies
         run: |
           yum update -y
-          yum install -y make gcc gcc-c++ gcc-gfortran curl tar gzip unzip \
-            findutils perl python3 procps-ng bind-utils tcsh tcl git \
+          yum install -y make gcc curl tar gzip unzip findutils \
             zlib-devel bzip2-devel readline-devel sqlite-devel openssl-devel \
             xz-devel libffi-devel
-
-      # ── papiex (OUTSIDE_DOCKER) ────────────────────────────────────
-      - name: Build papiex-dist (OUTSIDE_DOCKER)
-        run: make OUTSIDE_DOCKER='YUP' papiex-dist
-
-      - name: Verify papiex tarball exists
-        run: |
-          TARBALL="papiex-epmt-${PAPIEX_VERSION}-${OS_TARGET}.tgz"
-          if [ ! -f "${TARBALL}" ]; then
-            echo "::error::Papiex OUTSIDE_DOCKER tarball '${TARBALL}' not found."
-            exit 1
-          fi
-          echo "Papiex OUTSIDE_DOCKER tarball '${TARBALL}' exists."
-
-      - name: Cache papiex tarball (OUTSIDE_DOCKER)
-        uses: actions/cache/save@v5
-        with:
-          path: papiex-epmt-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}.tgz
-          key: papiex-outside-docker-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}
 
       # ── Python + SQLite from source (container-path cache) ──────────
       # Pre-warm the Python/SQLite build cache so build_and_test_epmt

@@ -25,21 +25,6 @@ DOCKER_BUILD:=docker build -f
 #DOCKER_BUILD:=docker build --no-cache -f
 #DOCKER_BUILD:=docker -D build --no-cache -f
 
-# minimal-metrics epmt project url. contains epmt and papiex srcs
-MM_SRC_URL_BASE=https://gitlab.com/minimal-metrics-llc/epmt
-# NOAA-GFDL github url. contains epmt and papiex srcs
-NOAAGFDL_SRC_URL_BASE=https://github.com/noaa-gfdl
-
-# papiex details
-PAPIEX_VERSION?=2.3.16
-PAPIEX_SRC?=papiex
-PAPIEX_SRC_BRANCH=main
-PAPIEX_SRC_TARBALL=$(PAPIEX_SRC_BRANCH).tar.gz
-PAPIEX_SRC_URL=$(NOAAGFDL_SRC_URL_BASE)/papiex/archive/$(PAPIEX_SRC_TARBALL)
-PAPIEX_RELEASE=papiex-epmt-$(PAPIEX_VERSION)-$(OS_TARGET).tgz
-CONFIG_PAPIEX_PAPI?=y
-CONFIG_PAPIEX_DEBUG?=y
-
 # epmt details
 EPMT_VERSION=$(shell python3 -c "exec(open('src/epmt/epmtlib.py').read().split('def ')[0]); from packaging.version import Version; print(Version(__version__))")
 EPMT_PYTHON_FULL_RELEASE=epmt-$(EPMT_VERSION).tar.gz
@@ -53,10 +38,9 @@ PWD=$(shell pwd)
 	epmt-build compile build lint \\
 	install-py3-conda install-py3-pyenv install-deps \\
 	python-dist docker-dist \\
-	papiex-dist \\
 	build-check-release check-release \\
 	release \\
-	clean-extra clean-all clean distclean dockerclean papiexclean \\
+	clean-extra clean-all clean distclean dockerclean \\
 	check check-epmt-check check-integration-tests check-unittests
 
 # general
@@ -98,10 +82,7 @@ install-deps:
 	pip3 install --upgrade pip ; \
 	pip3 install -r requirements.txt.py3 ;
 
-# runs setuptools
-# note that this step requires PAPIEX_RELEASE, but we don't explicitly state it here, b.c.
-# when we go in the docker container, the time-zone changes and therefore the timestamp comparison triggers re-making
-# targets that do not need to be remade
+# Build tools must already be installed; packaging never downloads or compiles papiex.
 python-dist:
 	set -e
 	cp README.md src/README.md
@@ -110,11 +91,7 @@ python-dist:
 	@echo "********** python3 -m build --sdist **********************"
 	@echo "**********************************************************"	
 	cd src
-	tar zxf ../$(PAPIEX_RELEASE)
-	mkdir -p epmt/lib
-	cp -a papiex-epmt-install/lib/*.so* epmt/lib/
-	pip3 install --quiet build
-	python3 -m build --sdist
+	python3 -m build --sdist --no-isolation
 	chmod a+r dist/*
 
 # this target 1) builds an image with an environment in which we'd like to build our application
@@ -145,52 +122,6 @@ docker-dist:
 	make --debug OS_TARGET=$(OS_TARGET) python-dist
 
 
-# ----------- PAPIEX THINGS ---------- #
-papiex-dist: $(PAPIEX_RELEASE)
-	@echo "(papiex-dist) whoami: $(shell whoami)"
-
-$(PAPIEX_RELEASE): $(PAPIEX_SRC)/$(PAPIEX_RELEASE)
-	@echo "(PAPIEX_RELEASE) whoami: $(shell whoami)"
-	cp $< $@
-
-$(PAPIEX_SRC)/$(PAPIEX_RELEASE): $(PAPIEX_SRC)
-	@echo "(PAPIEX_SRC/PAPIEX_RELEASE) whoami: $(shell whoami)"
-	@echo " ------ CREATE PAPIEX TARBALL : papiex-dist ------- "
-	- @echo "PAPIEX_VERSION     = ${PAPIEX_VERSION}"
-	- @echo "PAPIEX_SRC         = ${PAPIEX_SRC}"
-	@echo   "PAPIEX_SRC_TARBALL = ${PAPIEX_SRC_TARBALL}"
-	@echo   "PAPIEX_SRC_BRANCH  = ${PAPIEX_SRC_BRANCH}"
-	@echo   "PAPIEX_SRC_URL     = ${PAPIEX_SRC_URL}"
-	- @echo   "PAPIEX_RELEASE     = ${PAPIEX_RELEASE}"
-	@echo
-	@echo
-	@echo "################### BEGIN MAKE PAPIEX TARBALL : papiex-dist ########################################"
-	if [ -n "${OUTSIDE_DOCKER}" ]; then \
-	echo "within docker. make and make check within PAPIEX_SRC/PAPIEX_RELEASE target" ; \
-	make -C $(PAPIEX_SRC) CONFIG_PAPIEX_PAPI=$(CONFIG_PAPIEX_PAPI) CONFIG_PAPIEX_DEBUG=$(CONFIG_PAPIEX_DEBUG) OS_TARGET=$(OS_TARGET) distclean install dist ; \
-	make -C $(PAPIEX_SRC) CONFIG_PAPIEX_PAPI=$(CONFIG_PAPIEX_PAPI) CONFIG_PAPIEX_DEBUG=$(CONFIG_PAPIEX_DEBUG) OS_TARGET=$(OS_TARGET) dist-test ; \
-	make -C $(PAPIEX_SRC) CONFIG_PAPIEX_PAPI=$(CONFIG_PAPIEX_PAPI) CONFIG_PAPIEX_DEBUG=$(CONFIG_PAPIEX_DEBUG) OS_TARGET=$(OS_TARGET) check ; \
-	else \
-	echo "outside docker. making docker-dist within PAPIEX_SRC/PAPIEX_RELEASE target" ; \
-	make -C $(PAPIEX_SRC) CONFIG_PAPIEX_PAPI=$(CONFIG_PAPIEX_PAPI) CONFIG_PAPIEX_DEBUG=$(CONFIG_PAPIEX_DEBUG) OS_TARGET=$(OS_TARGET) DOCKER_RUN_OPTS="$(DOCKER_RUN_OPTS)" docker-dist ; \
-	fi
-
-$(PAPIEX_SRC): $(PAPIEX_SRC_TARBALL)
-	@echo "(PAPIEX_SRC) whoami: $(shell whoami)"
-	ls $(PAPIEX_SRC_TARBALL) ; \
-	echo "tar zxf ${PAPIEX_SRC_TARBALL}" ; \
-	tar zxf $(PAPIEX_SRC_TARBALL) ; \
-	mv `tar ztf ${PAPIEX_SRC_TARBALL} | head -1` $(PAPIEX_SRC) ; \
-	echo "top-level dir contents of PAPIEX_SRC=${PAPIEX_SRC}..." ; \
-	ls $(PAPIEX_SRC) ; \
-
-$(PAPIEX_SRC_TARBALL):
-	@echo "(PAPIEX_SRC_TARBALL) whoami: $(shell whoami)"
-	curl -L --fail --retry 3 --retry-delay 5 -O $(PAPIEX_SRC_URL) ; \
-	ls $(PAPIEX_SRC_TARBALL)
-# ----------- \end PAPIEX THINGS ---------- #
-
-
 build-check-release:
 	@echo "(build-check-release) whoami: $(shell whoami)"
 	@echo "creating a testing environment for the Python package"
@@ -198,7 +129,6 @@ build-check-release:
 	-t $(OS_TARGET)-epmt-test-release:$(EPMT_VERSION) \
 	--build-arg install_path=$(EPMT_INSTALL_PATH) \
 	--build-arg epmt_python_full_release=$(EPMT_PYTHON_FULL_RELEASE) \
-	--build-arg papiex_release=$(PAPIEX_RELEASE) \
 	--build-arg sqlite_version=$(SQLITE_VERSION) \
 	--build-arg sqlite_year=$(SQLITE_YEAR) \
 	--build-arg python_version=$(PYTHON_VERSION) .
@@ -261,10 +191,6 @@ release:
 	$(MAKE) clean-all
 	@echo
 	@echo
-	@echo " ------ MAKE : papiex-dist / PAPIEX ------- "
-	$(MAKE) papiex-dist
-	@echo
-	@echo
 	@echo " ------ MAKE : docker-dist / DIST ------- "
 	$(MAKE) docker-dist
 	@echo
@@ -282,7 +208,7 @@ release:
 
 
 # ----------- CLEANING ---------- #
-clean-extra: clean-all papiexclean
+clean-extra: clean-all
 	@echo "(clean-extra) whoami: $(shell whoami)"
 
 clean-all: clean distclean dockerclean 
@@ -303,10 +229,6 @@ dockerclean:
 	- docker image rm --force \
 	$(OS_TARGET)-epmt-test-release:$(EPMT_VERSION) $(OS_TARGET)-epmt-build:$(EPMT_VERSION)
 
-papiexclean:
-	@echo "(papiexclean) whoami: $(shell whoami)"
-	- rm -fr $(PAPIEX_SRC) 
-	- rm -f $(PAPIEX_SRC_TARBALL) $(PAPIEX_RELEASE)
 # ----------- \end CLEANING ---------- #
 
 

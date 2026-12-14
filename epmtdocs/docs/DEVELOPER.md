@@ -503,8 +503,7 @@ run.
 | Workflow | Trigger | Purpose |
 |---|---|---|
 | `docker_build_test.yml` | `push` to `main`, `pull_request` | Full build + test pipeline; restores cached artifacts before building |
-| `slurm_image_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Builds the `slurm-cluster` Docker image from source and saves it to cache |
-| `weekly_tarball_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Compiles `papiex` and saves it to cache |
+| `weekly_cache_builds.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Builds and caches the SLURM image and Python/SQLite |
 | `build_and_test_epmt.yml` | `push` to `main`, `pull_request` | Source-tree unit tests (no Docker) |
 <!-- markdownlint-enable MD013 MD060 -->
 
@@ -519,9 +518,8 @@ build.
 | Cache | Cache key components | Invalidation trigger | Notes |
 |---|---|---|---|
 | `epmt-build` Docker image | `OS_TARGET` + `PYTHON_VERSION` +<br/>`SQLITE_VERSION` +<br/>`hashFiles(Dockerfile, requirements.txt.py3)` | Edit the Dockerfile or requirements file, or bump any version variable | Fully content-hash based — closest analogy to `make` |
-| `papiex` compiled tarball | `PAPIEX_VERSION` +<br/>`OS_TARGET` | Bump `PAPIEX_VERSION` in `docker_build_test.yml`,<br/>`weekly_tarball_build.yml`, and `Makefile` | Version-gated; relies on papiex using<br/>immutable release tags |
-| `test-release` Docker image | `OS_TARGET` + `PYTHON_VERSION` +<br/>`SQLITE_VERSION` +<br/>`hashFiles(Dockerfile, requirements.txt.py3)` +<br/>`github.sha` | Always rebuilds (by design) —<br/>`restore-keys` prefix reuses<br/>unchanged early layers via<br/>`--cache-from` | Image content changes<br/>every commit; layer reuse<br/>keeps it fast |
-| `slurm-cluster` Docker image | `IMAGE_TAG` +<br/>`SLURM_TAG` +<br/>`SLURM_CLUSTER_TAG` | Bump any of the three version<br/>variables in `docker_build_test.yml`<br/>and `slurm_image_build.yml` | Version-string based; upstream<br/>tag mutations without a version<br/>bump won't invalidate |
+| `test-release` Docker image | `OS_TARGET` + `PYTHON_VERSION` +<br/>`SQLITE_VERSION` +<br/>`hashFiles(Dockerfile, requirements.txt.py3, ci/install_papiex.sh)` +<br/>`github.sha` | Always rebuilds (by design) —<br/>`restore-keys` prefix reuses<br/>unchanged early layers via<br/>`--cache-from` | Image content changes<br/>every commit; layer reuse<br/>keeps it fast |
+| `slurm-cluster` Docker image | `IMAGE_TAG` +<br/>`SLURM_TAG` +<br/>`SLURM_CLUSTER_TAG` | Bump any of the three version<br/>variables in `docker_build_test.yml`<br/>and `weekly_cache_builds.yml` | Version-string based; upstream<br/>tag mutations without a version<br/>bump won't invalidate |
 <!-- markdownlint-enable MD013 MD033 MD060 -->
 
 ### Cache Invalidation Gap vs. `make`
@@ -532,20 +530,19 @@ hashes instead, so:
 
 - `epmt-build` is fully `make`-like — changing the Dockerfile or
   requirements file immediately produces a different hash and forces a rebuild.
-- `papiex` and `slurm-cluster` require a deliberate version bump in the
+- `slurm-cluster` requires a deliberate version bump in the
   workflow env block to trigger a rebuild. Remote source changes without a
   version bump go undetected until the next weekly build.
 
 ### Forcing a Rebuild
 
-To force any individual cache to rebuild, bump the relevant version variable
-in the `env:` section of both the weekly workflow and `docker_build_test.yml`,
-and update the `Makefile` to match:
+To force the SLURM cache to rebuild, bump the relevant version variable
+in the `env:` section of both `weekly_cache_builds.yml` and
+`docker_build_test.yml`:
 
 ```yaml
-# docker_build_test.yml  (and weekly_tarball_build.yml)
+# docker_build_test.yml (and weekly_cache_builds.yml)
 env:
-  PAPIEX_VERSION: "2.3.16"          # bump to force papiex rebuild
   IMAGE_TAG: "25.05.4"              # bump to force slurm-cluster rebuild
 ```
 
@@ -553,10 +550,16 @@ The `epmt-build` cache is invalidated automatically whenever
 `Dockerfiles/Dockerfile.rocky-8-epmt-build` or `requirements.txt.py3` is
 modified — no manual version bump is needed.
 
+Papiex is installed from Conda-forge, not compiled or tarball-cached.
+`ci/install_papiex.sh` pins the collector version to match the Conda environments
+and recipe. Changing the installer invalidates the `test-release` image cache.
+The installer creates a native-only prefix, leaving the CI Python interpreter
+unchanged; `EPMT_INSTALL_PREFIX` selects that prefix at runtime.
+
 ### Weekly Pre-warming
 
-`slurm_image_build.yml` and `weekly_tarball_build.yml` run every Monday
-morning to pre-warm their respective caches before the working week begins.
+`weekly_cache_builds.yml` runs every Monday morning to pre-warm the SLURM image
+and Python/SQLite caches before the working week begins.
 `docker_build_test.yml` then restores those caches on pull request and push
 runs, skipping the expensive Docker compile steps. If the cache is missing (first
 run, eviction, or new key), `docker_build_test.yml` falls back to building the

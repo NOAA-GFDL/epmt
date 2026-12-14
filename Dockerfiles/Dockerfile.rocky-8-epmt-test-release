@@ -56,8 +56,6 @@ RUN ldconfig
 RUN python3 -V
 RUN pip3 install --upgrade pip
 
-RUN yum install -y gcc-c++
-
 COPY requirements.txt.py3 /tmp/
 RUN pip3 install -r /tmp/requirements.txt.py3
 
@@ -67,17 +65,16 @@ RUN rm -rf /var/cache/yum
 
 ARG install_path
 ARG epmt_python_full_release
-ARG papiex_release
+
+COPY ci/install_papiex.sh /tmp/install_papiex.sh
+RUN bash /tmp/install_papiex.sh /opt/papiex && rm /tmp/install_papiex.sh
+ENV EPMT_INSTALL_PREFIX=/opt/papiex
 
 WORKDIR ${install_path}_archive
 COPY src/dist/${epmt_python_full_release} .
-COPY ${papiex_release} .
 
-RUN python3 -m pip install ${epmt_python_full_release}
-
-RUN SITE_PACKAGES=$(python3 -c "import site; print(site.getsitepackages()[0])") \
-    && tar zxf ${papiex_release} -C ${SITE_PACKAGES} \
-    && rm -f ${epmt_python_full_release} ${papiex_release}
+RUN python3 -m pip install ${epmt_python_full_release} \
+    && rm -f ${epmt_python_full_release}
 
 WORKDIR ${install_path}
 
