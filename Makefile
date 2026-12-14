@@ -5,12 +5,10 @@ OS_TARGET=rocky-8
 
 # shell
 SHELL=/bin/bash
-PWD=$(shell pwd)
 
-.PHONY: default \\
-	epmt-build compile build lint \\
-	install-py3-conda install-deps python-dist \\
-	clean-extra clean-all clean distclean dockerclean \\
+.PHONY: epmt-build compile build lint \
+	install-py3-conda install-deps python-dist \
+	clean-extra clean-all clean distclean dockerclean \
 	check check-epmt-check check-integration-tests check-unittests
 
 # general
@@ -21,8 +19,7 @@ epmt-build compile build:
 
 lint:
 	@echo "(lint) whoami: $(shell whoami)"
-	cd src
-	python3 -m pylint --fail-under 8.2 --max-line-length 120 --max-args 6 -ry src/epmt
+	python3 -m pylint --rcfile pylintrc src/epmt
 
 # virtual environment options
 install-py3-conda:
@@ -79,18 +76,12 @@ check: check-epmt-check check-integration-tests check-unittests
 
 check-epmt-check:
 	@echo "(check-epmt-check) whoami: $(shell whoami)"
-	- @env -i TERM=ansi PATH=${PWD}:${PATH} epmt -v -v check
+	epmt -vv check
 
 check-integration-tests:
 	@echo "(check-integration-tests) whoami: $(shell whoami)"
-	- @env -i TERM=ansi PATH=${PWD}:${PATH} TZ=UTC pytest -x -vv src/epmt/test/integration/test_integration_*.py
+	TZ=UTC python3 -m pytest -x -vv src/epmt/test/integration/test_integration_*.py
 
 check-unittests:
 	@echo "(check-unittests) whoami: $(shell whoami)"
-	- @env -i TERM=ansi PATH=${PWD}:${PATH} epmt -v -v unittest
-#	@env -i TERM=ansi PATH=${PWD}:${PATH} python3 -m unittest -v -f \
-#   epmt.test.test_lib epmt.test.test_stat epmt.test.test_settings \
-#	epmt.test.test_anysh epmt.test.test_submit epmt.test.test_run \
-#	epmt.test.test_cmds epmt.test.test_query epmt.test.test_explore \
-#	epmt.test.test_outliers epmt.test.test_db_schema epmt.test.test_db_migration
-# ----------- \end CHECKING (not used?) ---------- #
+	epmt -vv unittest

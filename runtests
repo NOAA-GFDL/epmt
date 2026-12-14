@@ -10,13 +10,14 @@
 #   run_test <name> [<name>…]  # cherry-pick: run_test lib stat query
 #
 # Individual suites (match CI step names):
-#   test_anysh  test_cmds  test_db_migration  test_db_schema
+#   test_developer_tools  test_anysh  test_check  test_cli  test_cmds  test_convert_csv
+#   test_daemon  test_dbcare  test_db_migration  test_db_schema
 #   test_explore  test_lib  test_outliers  test_query
-#   test_run  test_settings  test_shell  test_stat  test_submit
+#   test_run  test_settings  test_stat  test_submit
 #
 # Integration suites:
 #   integration_basic  integration_escape  integration_concat
-#   integration_daemon  integration_shell  integration_annotate
+#   integration_daemon  integration_annotate
 #   integration_explore  integration_slurm  integration_collate_tsv
 #   integration_kernel_compile
 #
@@ -60,15 +61,21 @@ _epmt_run_integration() {
 # ── preflight ──────────────────────────────────────────────────────
 epmt_preflight() {
     echo "── epmt version ──"
-    epmt -v -V
+    epmt -v -V || return
     echo ""
     echo "── epmt check ──"
     epmt -vv check
 }
 
 # ── unit-test suites (one function per CI step) ───────────────────
+test_developer_tools() { _epmt_run_suite "tests/test_developer_tools.py" "developer_tools"; }
 test_anysh()        { _epmt_run_suite "${EPMT_TEST_DIR}/test_anysh.py"        "anysh"; }
+test_check()        { _epmt_run_suite "${EPMT_TEST_DIR}/test_check.py"        "check"; }
+test_cli()          { _epmt_run_suite "${EPMT_TEST_DIR}/test_cli.py"          "cli"; }
 test_cmds()         { _epmt_run_suite "${EPMT_TEST_DIR}/test_cmds.py"         "cmds"; }
+test_convert_csv()  { _epmt_run_suite "${EPMT_TEST_DIR}/test_convert_csv.py"  "convert_csv"; }
+test_daemon()       { _epmt_run_suite "${EPMT_TEST_DIR}/test_daemon.py"       "daemon"; }
+test_dbcare()       { _epmt_run_suite "${EPMT_TEST_DIR}/test_dbcare.py"       "dbcare"; }
 test_db_migration() { _epmt_run_suite "${EPMT_TEST_DIR}/test_db_migration.py" "db_migration"; }
 test_db_schema()    { _epmt_run_suite "${EPMT_TEST_DIR}/test_db_schema.py"    "db_schema"; }
 test_explore()      { _epmt_run_suite "${EPMT_TEST_DIR}/test_explore.py"      "explore"; }
@@ -77,7 +84,6 @@ test_outliers()     { _epmt_run_suite "${EPMT_TEST_DIR}/test_outliers.py"     "o
 test_query()        { _epmt_run_suite "${EPMT_TEST_DIR}/test_query.py"        "query"; }
 test_run()          { _epmt_run_suite "${EPMT_TEST_DIR}/test_run.py"          "run"; }
 test_settings()     { _epmt_run_suite "${EPMT_TEST_DIR}/test_settings.py"     "settings"; }
-test_shell()        { _epmt_run_suite "${EPMT_TEST_DIR}/test_shell.py"        "shell"; }
 test_stat()         { _epmt_run_suite "${EPMT_TEST_DIR}/test_stat.py"         "stat"; }
 test_submit()       { _epmt_run_suite "${EPMT_TEST_DIR}/test_submit.py"       "submit"; }
 test_help_dbcare_dbsize() { _epmt_run_suite "${EPMT_TEST_DIR}/test_help_dbcare_dbsize.py" "help_dbcare_dbsize"; }
@@ -87,7 +93,6 @@ integration_basic()          { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/te
 integration_escape()         { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/test_integration_escape.py"         "integration_escape"; }
 integration_concat()         { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/test_integration_concat.py"         "integration_concat"; }
 integration_daemon()         { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/test_integration_daemon.py"         "integration_daemon"; }
-integration_shell()          { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/test_integration_shell.py"          "integration_shell"; }
 integration_annotate()       { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/test_integration_annotate.py"       "integration_annotate"; }
 integration_explore()        { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/test_integration_explore.py"        "integration_explore"; }
 integration_slurm()          { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/test_integration_slurm.py"          "integration_slurm"; }
@@ -98,7 +103,7 @@ integration_kernel_compile() { _epmt_run_integration "${EPMT_INTEGRATION_DIR}/te
 run_lint() {
     echo ""
     echo "── pylint: epmt module ──"
-    pylint --rcfile pylintrc --fail-under 8.2 src/epmt
+    pylint --rcfile pylintrc src/epmt
 }
 
 # ── coverage report ────────────────────────────────────────────────
@@ -112,21 +117,23 @@ run_coverage_report() {
 
 # ── group runners ──────────────────────────────────────────────────
 _UNIT_SUITES=(
-    test_anysh test_cmds test_db_migration test_db_schema
+    test_developer_tools
+    test_anysh test_check test_cli test_cmds test_convert_csv
+    test_daemon test_dbcare test_db_migration test_db_schema
     test_explore test_lib test_outliers test_query
-    test_run test_settings test_shell test_stat test_submit
+    test_run test_settings test_stat test_submit
     test_help_dbcare_dbsize
 )
 
 _INTEGRATION_SUITES=(
     integration_basic integration_escape integration_concat
-    integration_daemon integration_shell integration_annotate
+    integration_daemon integration_annotate
     integration_explore integration_slurm integration_collate_tsv
     integration_kernel_compile
 )
 
 run_unit_tests() {
-    epmt_preflight
+    epmt_preflight || return
     local failed=()
     for suite in "${_UNIT_SUITES[@]}"; do
         "$suite" || failed+=("$suite")
@@ -136,6 +143,7 @@ run_unit_tests() {
         echo "✓ All ${#_UNIT_SUITES[@]} unit-test suites passed."
     else
         echo "✗ ${#failed[@]} suite(s) failed: ${failed[*]}"
+        return 1
     fi
 }
 
@@ -149,13 +157,14 @@ run_integration_tests() {
         echo "✓ All ${#_INTEGRATION_SUITES[@]} integration-test suites passed."
     else
         echo "✗ ${#failed[@]} suite(s) failed: ${failed[*]}"
+        return 1
     fi
 }
 
 run_all_tests() {
-    run_unit_tests
-    run_integration_tests
-    run_lint
+    run_unit_tests || return
+    run_integration_tests || return
+    run_lint || return
     run_coverage_report
 }
 
@@ -182,6 +191,7 @@ run_test() {
         echo "✓ All requested suites passed."
     else
         echo "✗ ${#failed[@]} suite(s) failed: ${failed[*]}"
+        return 1
     fi
 }
 
