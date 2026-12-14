@@ -47,7 +47,7 @@ def test_verify_install_prefix_reports_source(monkeypatch, tmp_path, capsys):
     lib_dir.mkdir()
     for lib in ('libpapiex.so', 'libmonitor.so'):
         (lib_dir / lib).touch()
-    monkeypatch.setattr(settings, 'install_prefix', str(tmp_path))
+    monkeypatch.setitem(settings.__dict__, 'install_prefix', str(tmp_path))
     assert verify_install_prefix()
     assert 'runtime override' in capsys.readouterr().out
     (lib_dir / 'libmonitor.so').unlink()
