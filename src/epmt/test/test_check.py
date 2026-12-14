@@ -182,6 +182,35 @@ class TestCheckCapabilities:
         assert commands.epmt_check()
         assert "Job staging: unavailable" in capsys.readouterr().out
 
+    def test_database_connection_failure_is_a_capability_limit(
+            self, monkeypatch, capsys, capability_logs):
+        from sqlalchemy.exc import OperationalError
+
+        real_verify_db_params = commands.verify_db_params
+        calls = _mock_capabilities(monkeypatch, CAPABILITY_CHECKS)
+        monkeypatch.setattr(commands, 'verify_db_params', real_verify_db_params)
+
+        def unavailable(_settings):
+            raise OperationalError(
+                None, None, ConnectionError("database unavailable"))
+
+        monkeypatch.setattr('epmt.orm.setup_db', unavailable)
+        monkeypatch.setattr(
+            commands, 'epmt_logging_init', lambda *args, **kwargs: None)
+        monkeypatch.setattr(commands, 'init_settings', lambda _settings: None)
+        monkeypatch.setenv('SLURM_JOB_ID', 'test-check')
+        handlers = capability_logs[0].handlers[:]
+
+        assert commands.epmt_entrypoint(
+            Namespace(command='check', verbose=0)) == 0
+
+        output = capsys.readouterr()
+        assert "Database access: unavailable" in output.out
+        assert "Process/thread data collection: available" in output.out
+        assert calls == list(CAPABILITY_CHECKS[1:])
+        assert capability_logs[0].handlers == handlers
+        assert not capability_logs[1].getvalue()
+
     def test_unexpected_error_propagates(self, monkeypatch, capability_logs):
         def broken():
             raise RuntimeError("unexpected verifier bug")

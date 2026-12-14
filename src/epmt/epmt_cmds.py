@@ -23,6 +23,7 @@ import time
 from logging import getLogger, StreamHandler
 
 from cpuinfo import get_cpu_info
+from sqlalchemy.exc import OperationalError
 
 from epmt.epmtlib import ( get_username, epmt_logging_init, init_settings, conv_dict_byte2str, cmd_exists,
                            run_shell_cmd, safe_rm, dict_filter, check_fix_metadata, logfn )
@@ -272,7 +273,7 @@ def verify_db_params():
         else:
             PrintPass()
             return True
-    except ImportError as e:
+    except (ImportError, OperationalError) as e:
         logger.error("Error setting up DB: %s", str(e))
         PrintFail()
         return False
