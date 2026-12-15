@@ -1860,31 +1860,25 @@ op_duration_method: string, optional
     for t in tags:
         logger.debug('  processing op: %s', t)
 
-        # group the Query response we got by jobid
-        # we use group_concat to join the thread_sums json into a giant string
-        if settings.orm == 'sqlalchemy':
+        # PostgreSQL uses an array aggregate instead of SQLite's group_concat.
+        if 'postgres' in settings.db_params.get('url', ''):
+            concat_threads_sums = func.array_to_string(
+                func.array_agg(Process.threads_sums), '@@@')
+        else:
+            concat_threads_sums = func.group_concat(
+                Process.threads_sums, '@@@')
 
-            # postgres doesn't have an group_concat, so we first aggregate into an
-            # an array and then join the array elements into a string using a separator
-            if 'postgres' in settings.db_params.get('url', ''):
-                concat_threads_sums = func.array_to_string(
-                    func.array_agg(Process.threads_sums), '@@@')
-            else:
-                concat_threads_sums = func.group_concat(
-                    Process.threads_sums, '@@@')
-
-            # group processes by job
-            procs_grp_by_job = orm_get_procs(
-                jobs, t, None, None, 0, 0, None, [], exact_tags_only, [
-                    Process.jobid,
-                    func.count(Process.id),
-                    func.min(Process.start),
-                    func.max(Process.end),
-                    func.sum(Process.duration),
-                    func.sum(Process.cpu_time),
-                    func.sum(Process.numtids),
-                    concat_threads_sums
-                ] ).group_by( Process.jobid ).order_by( Process.jobid )
+        procs_grp_by_job = orm_get_procs(
+            jobs, t, None, None, 0, 0, None, [], exact_tags_only, [
+                Process.jobid,
+                func.count(Process.id),
+                func.min(Process.start),
+                func.max(Process.end),
+                func.sum(Process.duration),
+                func.sum(Process.cpu_time),
+                func.sum(Process.numtids),
+                concat_threads_sums
+            ] ).group_by( Process.jobid ).order_by( Process.jobid )
 
         for row in procs_grp_by_job:
             (j, nprocs, start, end, duration, excl_cpu, n_tids, threads_sums_str) = row
