@@ -412,7 +412,6 @@ def mvod_scores(X=None, classifiers=None, warnopts='ignore'):
         n_features = 16
         logger.warning('No input data for MVOD. Random data will be used with contamination %s', contamination)
         from pyod.utils.data import generate_data, get_outliers_inliers
-        from scipy import stats
         # generate random data with two features
         X = None
         # generate_data has a bug in that in some rare cases it produces
@@ -455,6 +454,8 @@ def mvod_scores(X=None, classifiers=None, warnopts='ignore'):
         max_score_for_cf[clf_name] = _clf_scores.max()
 
         if labels is not None:
+            from scipy import stats
+
             # prediction of a datapoint category outlier or inlier
             y_pred = clf.predict(X)
             # print(y_pred)
