@@ -35,6 +35,7 @@ __all__ = [
 
 
 class CommonMeta(DeclarativeMeta):
+    """Allow ORM models to look up instances by primary key using indexing."""
     def __getitem__(cls, index):
         obj = orm_get(cls, index)
         if obj is None:
@@ -71,6 +72,7 @@ ancestor_descendant_associations_table = Table( 'ancestor_descendant_association
 
 
 class User(with_metaclass(CommonMeta, Base)):
+    """A user associated with monitored jobs and processes."""
     __tablename__ = 'users'
 
     # columns
@@ -99,6 +101,7 @@ class User(with_metaclass(CommonMeta, Base)):
 
 
 class Host(with_metaclass(CommonMeta, Base)):
+    """A host that ran monitored jobs or processes."""
     __tablename__ = 'hosts'
 
     # columns
@@ -126,6 +129,7 @@ class Host(with_metaclass(CommonMeta, Base)):
 
 
 class ReferenceModel(with_metaclass(CommonMeta, Base)):
+    """A trained model and its job, tag, and metric metadata."""
     __tablename__ = 'refmodels'
 
     # columns
@@ -161,6 +165,7 @@ class ReferenceModel(with_metaclass(CommonMeta, Base)):
 
 
 class Job(with_metaclass(CommonMeta, Base)):
+    """A monitored job, including its metadata and aggregate metrics."""
     __tablename__ = 'jobs'
 
     # columns
@@ -221,6 +226,7 @@ class Job(with_metaclass(CommonMeta, Base)):
 
 
 class UnprocessedJob(with_metaclass(CommonMeta, Base)):
+    """A job awaiting post-processing."""
     __tablename__ = 'unprocessed_jobs'
 
     # columns
@@ -245,6 +251,7 @@ class UnprocessedJob(with_metaclass(CommonMeta, Base)):
 
 
 class Process(with_metaclass(CommonMeta, Base)):
+    """An observed process and its metrics, thread data, and tree relationships."""
     __tablename__ = 'processes'
 
     # columns

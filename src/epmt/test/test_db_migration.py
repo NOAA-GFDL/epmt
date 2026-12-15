@@ -17,6 +17,7 @@ MIGRATION_HEAD = '4ae9a1cac540'
 
 
 class EPMTDBMigration(unittest.TestCase):
+    """Verify that the database can be migrated using the installed configuration."""
     @unittest.skipUnless((settings.orm == 'sqlalchemy') and not (orm_in_memory()),
                          'requires sqlalchemy with persistent backend')
     def test_baseline_migration(self):

@@ -14,6 +14,7 @@ install_root = get_install_root()
 
 
 class EPMTSettings(unittest.TestCase):
+    """Verify the load order and validation of default and site settings."""
 
     def test_default_settings(self):
         try:

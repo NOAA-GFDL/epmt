@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 import time
 from glob import glob
+from locale import getpreferredencoding
 from logging import getLogger
 from os.path import isdir, isfile, basename
 
@@ -140,10 +141,11 @@ def conv_csv_for_dbcopy(infile, outfile='', jobid='', input_fields=None):
 
     # if infile is a string, then it's a path
     # else it's a file-handle
-    infile_flo = open(infile, newline='') if isinstance(infile, str) else infile
+    encoding = getpreferredencoding(False)
+    infile_flo = open(infile, newline='', encoding=encoding) if isinstance(infile, str) else infile
 
     reader = csv.DictReader(infile_flo, escapechar='\\')
-    with open(outfile, 'w', newline='') as csvfile:
+    with open(outfile, 'w', newline='', encoding=encoding) as csvfile:
         row_num = 0  # input row being processed
         outrows = 0  # number of rows output (we combine threads into one row)
         for r in reader:
@@ -340,7 +342,7 @@ def convert_csv_in_tar(in_tar, out_tar=''):
         return False
 
     # write the header into a separate file
-    with open(f'{tempdir}/{header_filename}', 'w') as csv_hdr_flo:
+    with open(f'{tempdir}/{header_filename}', 'w', encoding=getpreferredencoding(False)) as csv_hdr_flo:
         csv_hdr_flo.write(hdr)
     logger.debug("Created CSV header file: %s", header_filename)
     tar_contents.append("./" + header_filename)

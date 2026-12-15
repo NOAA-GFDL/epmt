@@ -21,12 +21,14 @@ install_root=get_install_root()
 
 
 def do_cleanup():
+    """Delete the command test fixtures and their models."""
     eq.delete_jobs(['685000', '627919', '691201', '692544'], force=True, remove_models=True)
 #    eq.delete_jobs(['685000', '685016', '627919', '691201', '692544'], force=True, remove_models = True)
 
 
 @timing
 def setUpModule():
+    """Ingest and post-process the sample job before running CLI command tests."""
     #    print('\n' + str(settings.db_params))
     setup_db(settings)
     do_cleanup()
@@ -43,12 +45,15 @@ def setUpModule():
 
 
 def tearDownModule():
+    """Remove jobs inserted by the command tests."""
     do_cleanup()
 
 
 class EPMTCmds(unittest.TestCase):
+    """Test EPMT command behavior against a sample job database."""
 
     def test_get_papiex_options(self):
+        """Merge default, host, and CPU options, skipping invalid patterns."""
         from epmt.epmt_cmds import get_papiex_options
         from socket import gethostname
         from cpuinfo import get_cpu_info
@@ -57,7 +62,8 @@ class EPMTCmds(unittest.TestCase):
             str(cpu_info.get('model', 'no_model_found')) + "/" + \
             str(cpu_info.get('stepping', 'no_stepping_found'))
 
-        class S:
+        class Options:
+            """Papiex options with both a host and a CPU match."""
             def __init__(self):
                 self.papiex_options_byhost = dict({gethostname(): "MATCH1"})
                 self.papiex_options_bycpu = dict({cpu_fms: "MATCH2"})
@@ -68,7 +74,7 @@ class EPMTCmds(unittest.TestCase):
                     '\nself.papiex_options_bycpu = \n' + str(self.papiex_options_bycpu) + \
                     '\nself.papiex_options = \n' + str(self.papiex_options)
 
-        s = S()
+        s = Options()
         opts = get_papiex_options(s)
         self.assertTrue("MATCH1" in opts and "MATCH2" in opts and "DEFAULT" in opts)
 
@@ -105,6 +111,7 @@ class EPMTCmds(unittest.TestCase):
 
     @db_session
     def test_daemon_ingest(self):
+        """Ingest watched archives in one daemon iteration without deleting them."""
         self.assertFalse(eq.orm_get(eq.Job, '691201') or eq.orm_get(eq.Job, '692544'))
 
         # now start 1 iteration of the daemon code
@@ -127,6 +134,7 @@ class EPMTCmds(unittest.TestCase):
 #    @unittest.skipIf(len(eq.get_unprocessed_jobs()) == 0, 'unprocessed jobs in database')
     @db_session
     def test_daemon_post_process(self):
+        """Clear pending post-processing without analyzing the jobs."""
         # We first make sure the DB has one more unanalyzed and
         # and unprocessed jobs. Then we run the daemon loop once.
         # That should clear the backlog of unprocessed and
@@ -175,6 +183,7 @@ class EPMTCmds(unittest.TestCase):
         # self.assertEqual('EPMT daemon is not running.', out)
 
     def test_list_jobs(self):
+        """List all jobs or one selected job successfully."""
         with capture() as (_out, _err):
             retval = epmt_list_jobs([])
         self.assertEqual(type(retval), bool, 'wrong list jobs return type')
@@ -186,22 +195,26 @@ class EPMTCmds(unittest.TestCase):
         self.assertEqual(retval, True, 'wrong list jobs return value')
 
     def test_list_procs(self):
+        """List processes by job ID."""
         with capture() as (_out, _err):
             retval = epmt_list_procs(["685000"])
         self.assertEqual(type(retval), bool, 'wrong list jobs return type')
         self.assertEqual(retval, True, 'wrong list jobs return value')
 
     def test_list_refmodels(self):
+        """Report that the fixture database has no reference models."""
         with capture() as (_out, _err):
             retval = epmt_list_refmodels('')
         self.assertEqual(retval, False, 'wrong list jobs return value')
 
     def test_list_op_metrics(self):
+        """List operation metrics for the sample job."""
         with capture() as (_out, _err):
             retval = epmt_list_op_metrics(['685000'])
         self.assertTrue(retval, 'wrong list get_op_metrics return type')
 
     def test_list_thread_metrics(self):
+        """List thread metrics by process ID."""
         p = eq.root('685000', fmt='terse')
         self.assertTrue(p, 'empty root process')
         with capture() as (_out, _err):
@@ -210,20 +223,22 @@ class EPMTCmds(unittest.TestCase):
         self.assertEqual(retval, True, 'wrong list jobs return value')
 
     def test_list_job_proc_tags(self):
+        """List process tags by job ID."""
         with capture() as (_out, _err):
             retval = epmt_list_job_proc_tags(["685000"])
         self.assertEqual(type(retval), bool, 'wrong list jobs return type')
         self.assertEqual(retval, True, 'wrong list jobs return value')
 
     def test_dbsize_json(self):
+        """Emit JSON size data on PostgreSQL and report unsupported backends."""
         with capture() as (out, _err):
             retval = epmt_dbsize(['database', 'table', 'index', 'tablespace'], usejson=True)
         s = out.getvalue()
-        isPG = orm_db_provider() == 'postgres'
-        self.assertEqual(retval, isPG, 'wrong epmt_dbsize() return value')
+        is_postgres = orm_db_provider() == 'postgres'
+        self.assertEqual(retval, is_postgres, 'wrong epmt_dbsize() return value')
 
         # on postgres we actually get a long string output
-        if isPG:
+        if is_postgres:
             self.assertTrue(len(s) > 0)
 
             from json import loads
@@ -233,6 +248,7 @@ class EPMTCmds(unittest.TestCase):
             self.assertTrue(len(d.keys()) > 0)
 
     def test_stage(self):
+        """Exercise staging with a corrupted process CSV fixture."""
         from epmt.epmt_cmds import epmt_stage
         # quell the error messages
         epmt_logging_init(-2)

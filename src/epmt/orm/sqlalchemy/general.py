@@ -31,6 +31,7 @@ db_setup_complete = False
 
 ### sqlalchemy-specific API implementation ###
 def db_session(func):
+    """Run a function within the current thread's managed database session."""
     @wraps(func)
     def wrapper(*args, **kwargs):
         if not hasattr(thr_data, 'session') or thr_data.session is None:
@@ -96,6 +97,7 @@ def _connect_engine():
 
 
 def setup_db(settings, drop=False, create=True):
+    """Initialize the configured database, optionally dropping its existing schema."""
     global db_setup_complete
     global engine
 
@@ -213,6 +215,7 @@ def orm_findall(model, **kwargs):
 
 
 def orm_create(model, **kwargs):
+    """Add and flush a new instance in the current session."""
     o = model(**kwargs)
     Session.add(o)
     Session.flush()
@@ -220,10 +223,12 @@ def orm_create(model, **kwargs):
 
 
 def orm_delete(o):
+    """Mark a model instance for deletion in the current session."""
     Session.delete(o)
 
 
 def orm_delete_jobs(jobs, use_orm=False):
+    """Delete jobs and associated data, using bulk SQL unless ORM deletion is requested."""
 
     if use_orm:
         # do a slow delete using ORM
@@ -272,6 +277,7 @@ def orm_delete_jobs(jobs, use_orm=False):
 
 
 def orm_delete_refmodels(ref_ids):
+    """Delete reference models by ID and return the number deleted."""
     from .models import ReferenceModel
     ref_models = Session.query(ReferenceModel).filter(ReferenceModel.id.in_(ref_ids))
     n = ref_models.count()
@@ -403,6 +409,7 @@ def orm_jobs_col(jobs):
 
 
 def orm_to_dict(obj, **kwargs):
+    """Serialize a model to a dictionary, post-processing jobs by default."""
     from .models import Job, Process, Host, ReferenceModel
     from epmt.epmtlib import isString
 
@@ -463,6 +470,7 @@ def orm_to_dict(obj, **kwargs):
 
 
 def orm_get_procs(jobs, tags, fltr, order, limit, offset, when, hosts, exact_tag_only, columns=None):
+    """Build a process query filtered by job, tag, time, or host."""
     from .models import Process, Host
     from epmt.epmtlib import tags_list, isString
     from datetime import datetime
@@ -524,6 +532,7 @@ def orm_get_procs(jobs, tags, fltr, order, limit, offset, when, hosts, exact_tag
 
 def orm_get_jobs(qs, tags, fltr, order, limit, offset, when, before, after,
                  hosts, annotations, analyses, exact_tag_only, processed=None):
+    """Apply job filters, ordering, and pagination to an existing query."""
     from .models import Job, Host
     from epmt.epmtlib import tags_list, isString, tag_from_string
     from datetime import datetime
@@ -643,6 +652,7 @@ def _analyses_filter(qs, analyses):
 
 def orm_get_refmodels(name=None, tag=None, fltr=None, limit=0,
                       order=None, before=None, after=None, exact_tag_only=False):
+    """Query reference models by name, tags, and creation time."""
     if tag is None:
         tag = {}
     from .models import ReferenceModel
@@ -761,6 +771,7 @@ def orm_raw_sql(sql, commit=False):
 
 
 def set_sql_debug(discard):
+    """Explain how to configure SQL debugging when on-the-fly changes are unsupported."""
     print('setting/unsetting SQL debug is not supported on-the-fly')
     print('Try changing the value of the "echo" key in the settings.py:db_params')
     return False
@@ -790,6 +801,7 @@ def chdir_for_alembic_and_restore_cwd(function):
 
 @chdir_for_alembic_and_restore_cwd
 def check_and_apply_migrations():
+    """Upgrade the configured database if it is behind the packaged schema."""
     from alembic import config, script
     database_schema_version = get_db_schema_version()
     alembic_cfg = config.Config('alembic.ini')
@@ -806,6 +818,7 @@ def check_and_apply_migrations():
 
 @chdir_for_alembic_and_restore_cwd
 def get_db_schema_version():
+    """Return the configured database's current Alembic revision."""
     from alembic.runtime import migration
     engine = _connect_engine()
     with engine.begin() as conn:
@@ -816,6 +829,7 @@ def get_db_schema_version():
 
 @chdir_for_alembic_and_restore_cwd
 def migrate_db():
+    """Apply pending Alembic migrations up to the packaged head revision."""
     from alembic import config, script
     alembic_cfg = config.Config('alembic.ini')
     script_ = script.ScriptDirectory.from_config(alembic_cfg)

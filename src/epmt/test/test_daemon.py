@@ -12,6 +12,7 @@ from epmt.epmt_daemon import _preserve_logger_file_descriptors
 
 
 class TestDaemonLogging(unittest.TestCase):
+    """Check that logging streams remain open when the daemon detaches."""
     def test_preserve_logger_file_descriptors_keeps_open_handler_streams(self):
         epmt_logger = logging.getLogger('epmt')
         original_handlers = epmt_logger.handlers[:]

@@ -43,6 +43,7 @@ def tearDownModule():
 
 
 class QueryAPI(unittest.TestCase):
+    """Exercise the job, process, operation, and model queries."""
     #     # called ONCE before before first test in this class starts
     #     @classmethod
     #     def setUpClass(cls):

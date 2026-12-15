@@ -23,6 +23,7 @@ def setUpModule():
 
 
 class EPMTDBSchema(unittest.TestCase):
+    """Verify that the database schema has the expected tables and column types."""
 
     def test_postgresql_driver(self):
         db_params = {'url': 'postgresql://localhost/epmt'}

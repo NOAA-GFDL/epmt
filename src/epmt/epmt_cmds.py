@@ -121,14 +121,17 @@ def write_job_epilog(jobdatafile, metadata):
         return True
 
 def PrintFail():
+    """Print the failure indicator for a capability check."""
     print("\t" + bcolors.FAIL + "Fail" + bcolors.ENDC, flush=True)
 
 
 def PrintPass():
+    """Print the success indicator for a capability check."""
     print("\t" + bcolors.OKBLUE + "Pass" + bcolors.ENDC, flush=True)
 
 
 def PrintWarning():
+    """Print the success indicator in the warning color."""
     print("\t" + bcolors.WARNING + "Pass" + bcolors.ENDC, flush=True)
 
 
@@ -270,9 +273,8 @@ def verify_db_params():
         if not setup_db(settings):
             PrintFail()
             return False
-        else:
-            PrintPass()
-            return True
+        PrintPass()
+        return True
     except (ImportError, OperationalError) as e:
         logger.error("Error setting up DB: %s", str(e))
         PrintFail()
@@ -286,7 +288,7 @@ def verify_perf():
     print(f, end='')
 
     try:
-        with open(f, 'r') as content_file:
+        with open(f, encoding='ascii') as content_file:
             value = int(content_file.read())
             print(" = ", value, end='')
             if value > 2:
@@ -323,7 +325,8 @@ def verify_stage_command():
     target = f'{dest}/{tmpfile}'
     try:
         safe_rm(target)
-        open(inp, 'a').close()
+        with open(inp, 'ab'):
+            pass
         run_shell_cmd(stage_cmd, inp, dest)
     except Exception as e:
         logger.error("Stage command failed: %s", e)
@@ -623,9 +626,8 @@ def epmt_stop_job(keep_going=True, other=None):
         if keep_going:
             logger.warning("job is already complete, ignoring")
             return True
-        else:
-            logger.error("job is already complete")
-            return False
+        logger.error("job is already complete")
+        return False
 
     start_metadata = read_job_metadata( started_metadata_file( global_metadatafile ) )
     if not start_metadata:
@@ -698,10 +700,9 @@ def epmt_dump_metadata(filelist, key=None):
             except KeyError:
                 logger.error('Did not find %s in tar file', "job_metadata")
                 return False
-            else:
-                logger.info('%s is %d bytes in archive', info.name, info.size)
-                f = tar.extractfile(info)
-                metadata = read_job_metadata_direct(f)
+            logger.info('%s is %d bytes in archive', info.name, info.size)
+            f = tar.extractfile(info)
+            metadata = read_job_metadata_direct(f)
         else:
             metadata = read_job_metadata(f)
 
@@ -1646,11 +1647,10 @@ def submit_to_db(inputf, pattern, dry_run=True):
         except KeyError:
             logger.error('Did not find %s in tar file %s', "job_metadata", inputf)
             return (False, 'Did not find metadata in tar file ' + inputf, ())
-        else:
-            logger.info('%s is %d bytes in tar file %s', info.name, info.size, inputf)
-            f = tar.extractfile(info)
-            metadata = read_job_metadata_direct(f)
-            filedict = get_filedict(None, settings.input_pattern, tar)
+        logger.info('%s is %d bytes in tar file %s', info.name, info.size, inputf)
+        f = tar.extractfile(info)
+        metadata = read_job_metadata_direct(f)
+        filedict = get_filedict(None, settings.input_pattern, tar)
     else:
         metadata = read_job_metadata(inputf + "job_metadata")
         filedict = get_filedict(inputf, settings.input_pattern)

@@ -49,6 +49,7 @@ def tearDownModule():
 
 
 class OutliersAPI(unittest.TestCase):
+    """Exercise outlier detection and reference-model workflows with job fixtures."""
     # called ONCE before before first test in this class starts
     # @classmethod
     # def setUpClass(cls):
@@ -768,23 +769,22 @@ class OutliersAPI(unittest.TestCase):
                           frozenset({('op', 'extract'), ('op_sequence', '2'), ('op_instance', '2')})})
 
     def test_feature_scatter_plot_no_static(self):
-        from tempfile import NamedTemporaryFile, gettempdir
-        plotfile = NamedTemporaryFile(prefix='output_', suffix='.png', dir=gettempdir())
-        plotfile = plotfile.name
+        """Report that static feature plots cannot be exported yet."""
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
         jobs = [
             'kern-6656-20190614-190245',
             'kern-6656-20190614-191138',
             'kern-6656-20190614-192044-outlier',
             'kern-6656-20190614-194024']
-        with capture() as (out, _err):
-            eod.feature_scatter_plot(jobs, outfile=plotfile)
+        with TemporaryDirectory() as directory:
+            with capture() as (out, _err):
+                eod.feature_scatter_plot(jobs, outfile=str(Path(directory) / 'output.png'))
         s = out.getvalue()
         self.assertIn('Plotly Cannot export static images, Feature coming soon', s)
 
     def test_feature_scatter_plot_names(self):
-        from tempfile import NamedTemporaryFile, gettempdir
-        plotfile = NamedTemporaryFile(prefix='output_', suffix='.png', dir=gettempdir())
-        plotfile = plotfile.name
+        """Label each trace in the feature plot with its job ID."""
         jobs = [
             'kern-6656-20190614-190245',
             'kern-6656-20190614-191138',

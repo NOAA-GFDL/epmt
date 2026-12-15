@@ -9,6 +9,7 @@ import shutil
 import tarfile
 import tempfile
 import unittest
+from locale import getpreferredencoding
 
 from epmt.epmtlib import get_install_root
 install_root = get_install_root()
@@ -18,11 +19,13 @@ class TestExtractJobid(unittest.TestCase):
     """Tests for extract_jobid_from_collated_csv."""
 
     def test_extract_jobid_standard(self):
+        """Parse the job ID from a collated CSV basename."""
         from epmt.epmt_convert_csv import extract_jobid_from_collated_csv
         result = extract_jobid_from_collated_csv("pp053-papiex-615503-0.csv")
         self.assertEqual(result, "615503")
 
     def test_extract_jobid_from_path(self):
+        """Parse the job ID when the CSV name includes its directory."""
         from epmt.epmt_convert_csv import extract_jobid_from_collated_csv
         result = extract_jobid_from_collated_csv("/some/path/pp053-papiex-999999-1.csv")
         self.assertEqual(result, "999999")
@@ -43,6 +46,7 @@ class TestConvCsvForDbcopy(unittest.TestCase):
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
     def test_conv_csv_produces_output(self):
+        """Return the generated header and write a nonempty data file."""
         from epmt.epmt_convert_csv import conv_csv_for_dbcopy
         out_csv = os.path.join(self.tmpdir, "output.tsv")
         header = conv_csv_for_dbcopy(self.work_csv, out_csv, jobid="615503")
@@ -55,16 +59,18 @@ class TestConvCsvForDbcopy(unittest.TestCase):
         self.assertGreater(os.path.getsize(out_csv), 0)
 
     def test_conv_csv_output_is_tab_separated(self):
+        """Write converted process rows with the TSV separator."""
         from epmt.epmt_convert_csv import conv_csv_for_dbcopy, OUTPUT_CSV_SEP
         out_csv = os.path.join(self.tmpdir, "output.tsv")
         conv_csv_for_dbcopy(self.work_csv, out_csv, jobid="615503")
-        with open(out_csv) as f:
+        with open(out_csv, encoding=getpreferredencoding(False)) as f:
             first_line = f.readline()
         # Output should be tab-separated
         self.assertEqual(OUTPUT_CSV_SEP, '\t')
         self.assertIn('\t', first_line)
 
     def test_conv_csv_in_place(self):
+        """Replace the input CSV when no output filename is given."""
         from epmt.epmt_convert_csv import conv_csv_for_dbcopy
         original_size = os.path.getsize(self.work_csv)
         header = conv_csv_for_dbcopy(self.work_csv, jobid="615503")
@@ -93,6 +99,7 @@ class TestConvertCsvInTar(unittest.TestCase):
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
     def test_convert_csv_in_tar_produces_tsv(self):
+        """Write a new archive with TSV data in place of CSV members."""
         from epmt.epmt_convert_csv import convert_csv_in_tar
         out_tar = os.path.join(self.tmpdir, "output.tgz")
         result = convert_csv_in_tar(self.test_tar, out_tar)
@@ -108,6 +115,7 @@ class TestConvertCsvInTar(unittest.TestCase):
         self.assertGreater(len(tsv_files), 0, "Output tar should contain .tsv files")
 
     def test_convert_csv_in_tar_in_place(self):
+        """Replace the original tarball when no output filename is supplied."""
         from epmt.epmt_convert_csv import convert_csv_in_tar
         result = convert_csv_in_tar(self.test_tar)
         self.assertTrue(result)
@@ -118,6 +126,7 @@ class TestConvertCsvInTar(unittest.TestCase):
         self.assertEqual(len(csv_files), 0)
 
     def test_convert_csv_in_tar_invalid_extension(self):
+        """Reject a filename that does not identify a supported tar archive."""
         from epmt.epmt_convert_csv import convert_csv_in_tar
         with self.assertRaises(ValueError):
             convert_csv_in_tar("/tmp/bad_file.zip")

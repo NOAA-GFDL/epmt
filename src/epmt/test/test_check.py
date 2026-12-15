@@ -35,14 +35,17 @@ def init_db():
 
 
 def test_verify_db_params():
+    """Check that the test database can be initialized."""
     assert verify_db_params()
 
 
 def test_verify_install_prefix():
+    """Require the papiex and monitor libraries on a configured CI host."""
     assert verify_install_prefix()
 
 
 def test_verify_install_prefix_reports_source(monkeypatch, tmp_path, capsys):
+    """Show a runtime prefix override and reject a missing monitor library."""
     lib_dir = tmp_path / 'lib'
     lib_dir.mkdir()
     for lib in ('libpapiex.so', 'libmonitor.so'):
@@ -55,6 +58,7 @@ def test_verify_install_prefix_reports_source(monkeypatch, tmp_path, capsys):
 
 
 def test_verify_install_prefix_conda_source(monkeypatch, tmp_path, capsys):
+    """Report a Conda prefix when no explicit or packaged prefix is available."""
     lib_dir = tmp_path / 'lib'
     lib_dir.mkdir()
     for lib in ('libpapiex.so', 'libmonitor.so'):
@@ -68,14 +72,17 @@ def test_verify_install_prefix_conda_source(monkeypatch, tmp_path, capsys):
 
 
 def test_verify_epmt_output_prefix():
+    """Verify that the configured EPMT output location is usable."""
     assert verify_epmt_output_prefix()
 
 
 def test_verify_perf():
+    """Check the Linux kernel's perf access setting on the CI host."""
     assert verify_perf()
 
 
 def test_verify_papiex_options():
+    """Verify event options when hardware performance counters are available."""
     # verify_papiex_options checks that PAPI's perf_event component is active
     # and that configured events can be resolved via papi_command_line.
     # This requires hardware counter access via perf_event_open(), which is
@@ -96,15 +103,18 @@ def test_verify_papiex_options():
 
 
 def test_verify_stage_command():
+    """Check that the configured staging command can copy a file."""
     assert verify_stage_command()
 
 
 def test_verify_papiex(monkeypatch):
+    """Check that a sample job produces process-monitoring output."""
     monkeypatch.setenv('SLURM_JOB_ID', '1')
     assert verify_papiex()
 
 
 def test_epmt_check(monkeypatch):
+    """Check that the overall command completes on the test host."""
     monkeypatch.setenv('SLURM_JOB_ID', '1')
     assert epmt_check()
 
@@ -130,6 +140,7 @@ def _mock_capabilities(monkeypatch, available):
 
 @pytest.fixture
 def capability_logs(monkeypatch):
+    """Capture package diagnostics while restoring the previous logging level afterward."""
     package_logger = getLogger('epmt')
     stream = StringIO()
     level = package_logger.level
@@ -143,6 +154,7 @@ def capability_logs(monkeypatch):
 
 
 class TestCheckCapabilities:
+    """Exercise the capability summary and diagnostic logging."""
     @pytest.mark.parametrize('available', [
         (),
         ('verify_db_params',),
@@ -174,7 +186,9 @@ class TestCheckCapabilities:
         assert "diagnostic verify_db_params" in capability_logs[1].getvalue()
         assert "EPMT installation capabilities:" in capsys.readouterr().out
 
-    def test_os_error_is_a_capability_limit(self, monkeypatch, capsys, capability_logs):
+    @pytest.mark.usefixtures('capability_logs')
+    def test_os_error_is_a_capability_limit(self, monkeypatch, capsys):
+        """Report an inaccessible stage destination without aborting the check."""
         _mock_capabilities(monkeypatch, CAPABILITY_CHECKS)
         def unavailable():
             raise PermissionError("stage destination is not writable")
@@ -220,7 +234,9 @@ class TestCheckCapabilities:
             commands.epmt_check()
         assert capability_logs[0].handlers == handlers
 
-    def test_cli_status_with_no_capabilities(self, monkeypatch, capability_logs):
+    @pytest.mark.usefixtures('capability_logs')
+    def test_cli_status_with_no_capabilities(self, monkeypatch):
+        """Return a successful CLI status even when no capabilities are available."""
         _mock_capabilities(monkeypatch, ())
         monkeypatch.setattr(commands, 'epmt_logging_init', lambda *args, **kwargs: None)
         monkeypatch.setattr(commands, 'init_settings', lambda _settings: None)

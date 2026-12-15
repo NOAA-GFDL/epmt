@@ -52,6 +52,7 @@ def tearDownModule():
 
 
 class EPMTShell(unittest.TestCase):
+    """Exercise the run command with scheduler environments and CLI options."""
     # Test epmt with run argument
     def test_run_auto(self):
         from epmt.epmt_cmds import epmt_run

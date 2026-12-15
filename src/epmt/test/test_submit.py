@@ -1,3 +1,5 @@
+"""Tests for job submission, ingestion formats, and post-processing."""
+
 import unittest
 from glob import glob
 from datetime import datetime
@@ -15,12 +17,14 @@ from epmt.orm.sqlalchemy.general import orm_get, orm_to_dict
 install_root = get_install_root()
 
 def do_cleanup():
+    """Remove test jobs and any associated models."""
     eq.delete_jobs(['685000', '685003', '685016', '2220', 'corrupted-csv',
                    '804268', '692500', '3455'], force=True, remove_models=True)
 
 
 @timing
 def setUpModule():
+    """Prepare a clean database for the submission tests."""
     datafiles = f'{install_root}/test/data/misc/685000.tgz'
     settings.post_process_job_on_ingest = True
     settings.verbose = 2
@@ -31,12 +35,15 @@ def setUpModule():
 
 
 def tearDownModule():
+    """Remove jobs created by the submission tests."""
     do_cleanup()
 
 
 class EPMTSubmit(unittest.TestCase):
+    """Exercise ingestion of directory, archive, and process data fixtures."""
     @db_session
     def test_all_job_data(self):
+        """Compare ingested job metadata and metrics against the fixture."""
         job_dict = eq.orm_to_dict(Job['685000'])
 
         # we remove the field below as it cannot be compared with a reference
@@ -514,6 +521,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_all_proc_data(self):
+        """Check the process data ingested from the job fixture."""
         j = orm_get(Job, '685000')
         self.assertEqual(len(j.processes[:]) if settings.orm ==
                          'sqlalchemy' else j.processes.count(), 3480, 'wrong proc count in job')
@@ -521,6 +529,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_dry_run(self):
+        """Verify dry-run submission does not insert a job."""
         with self.assertRaises(Exception):
             Job['685003']
         with capture() as (_out, _err):
@@ -532,6 +541,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_submit_dir(self):
+        """Submit job data directly from a directory."""
         with self.assertRaises(Exception):
             Job['3455']
         with capture() as (_out, _err):
@@ -542,6 +552,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_submit_minus_e(self):
+        """Stop processing subsequent inputs when keep-going is disabled."""
         with self.assertRaises(Exception):
             Job['685003']
         Job['685000']
@@ -563,6 +574,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_unprocessed_jobs(self):
+        """Check the queue of jobs awaiting post-processing."""
         from epmt.orm import UnprocessedJob
         from epmt.epmt_job import post_process_pending_jobs, post_process_job
         #with self.assertRaises(Exception):
@@ -600,6 +612,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_unprocessed_jobs_auto_post_process(self):
+        """Post-process a pending job when converting it to a dataframe."""
         saved_val = settings.post_process_job_on_ingest
         if settings.orm == 'sqlalchemy':
             # only sqla supports this setting
@@ -636,6 +649,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_convert_csv(self):
+        """Verify ingestion after converting a staged CSV archive."""
         import tempfile
         from epmt.epmt_convert_csv import convert_csv_in_tar
         job_dict_csv = eq.get_jobs('685000', fmt='dict', limit=1, trigger_post_process=True)[0]
@@ -662,6 +676,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_collated_tsv(self):
+        """Ingest a job with tab-separated process data."""
         datafile = f'{install_root}/test/data/tsv/collated-tsv-2220.tgz'
         with capture() as (_out, _err):
             epmt_submit([datafile], dry_run=False, remove_on_success=False, move_on_failure=False)
@@ -685,6 +700,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_corrupted_csv(self):
+        """Verify submission handles corrupted CSV input."""
         datafile = f'{install_root}/test/data/misc/corrupted-csv.tgz'
         # quell the error message
         epmt_logging_init(-2)
@@ -718,6 +734,7 @@ class EPMTSubmit(unittest.TestCase):
 
     @db_session
     def test_lazy_compute_process_tree(self):
+        """Compute process ancestry on demand after submission."""
         orig_lazy_eval = settings.lazy_compute_process_tree
         self.check_lazy_compute(Job['685000'], orig_lazy_eval)
         datafiles = f'{install_root}/test/data/submit/804268.tgz'
@@ -728,6 +745,7 @@ class EPMTSubmit(unittest.TestCase):
         settings.lazy_compute_process_tree = orig_lazy_eval  # restore old setting
 
     def test_submit_remove(self):
+        """Remove a successfully ingested archive when removal is requested."""
         from shutil import copyfile
         from os import path
         target = '/tmp/692500.tgz'

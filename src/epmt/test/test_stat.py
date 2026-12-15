@@ -9,6 +9,7 @@ import pandas as pd
 
 
 class EPMTStat(unittest.TestCase):
+    """Test outlier scoring, distributions, and feature transformations."""
 
     def test_outliers_iqr(self):
         from epmt.epmt_stat import outliers_iqr, iqr

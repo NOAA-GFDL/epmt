@@ -29,6 +29,7 @@ logger = getLogger(__name__)
 # Construct a number from the pattern
 
 def sort_key_func(s):
+    """Build a sort key from the numeric parts of a papiex CSV filename."""
     t = basename(s)
     # if this changes we must adjust this
     #    assert settings.input_pattern == "papiex-[0-9]*-[0-9]*.csv"
@@ -76,6 +77,7 @@ created_hosts = {}
 
 
 def lookup_or_create_host(hostname):
+    """Reuse a valid cached host, find it in the database, or create it."""
     host = created_hosts.get(hostname)
     if host:
         # sometimes we may have cached a host entry that's been invalidated
@@ -117,6 +119,7 @@ def lookup_or_create_host_safe(hostname):
 
 
 def lookup_or_create_user(username):
+    """Find or create the user record for a job owner."""
     user = orm_get_or_create(User, name=username)
     logger.debug('orm_get_or_create output for user is %s',user)
     # user = orm_get(User, username)
@@ -544,6 +547,7 @@ def _create_process_tree(pid_map):
 
 
 def is_process_tree_computed(j):
+    """Return whether the job metadata marks its process tree as computed."""
     return bool(j.info_dict.get('process_tree'))
 
 @db_session
@@ -631,7 +635,7 @@ def post_process_job( j,
 
     # we need to set up signal handlers so the user doesn't
     # abort the post-processing midway.
-    def sig_handler(signo, frame):
+    def sig_handler(signo, _frame):
         if hasattr(sig_handler, 'interrupted'):
             sys.exit(signo)
         sig_handler.interrupted = True
@@ -1080,6 +1084,7 @@ def populate_process_table_from_staging(j):
 
 @db_session
 def ETL_job_dict(raw_metadata, filedict, settings, tarfile=None):
+    """Validate metadata and ingest the job and its process files."""
     job_init_start_time = time.time()
     # Synthesize what we need
     # it's safe and fast to call the check_fix_metadata

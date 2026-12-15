@@ -340,12 +340,12 @@ def op_roots(jobs, tag, fmt='dict'):
     op_procs = get_procs(jobs, tag, fmt='orm')
     if settings.orm == 'sqlalchemy':
         from sqlalchemy.orm import aliased
-        ProcessAlias = aliased(Process)
+        parent_process = aliased(Process)
         op_procs_pk = [p.id for p in op_procs]
         root_op_procs = op_procs.join(
-            ProcessAlias,
+            parent_process,
             Process.parent).filter(
-            ~ProcessAlias.id.in_(op_procs_pk)).order_by(
+            ~parent_process.id.in_(op_procs_pk)).order_by(
             Process.jobid,
             Process.start)
     else:
@@ -2121,7 +2121,7 @@ def retire_jobs(ndays=settings.retire_jobs_ndays, skip_unprocessed=False, dry_ru
     if ndays <= 0:
         return 0
 
-    JOBS_PER_DELETE_MAX = (settings.retire_jobs_per_delete_max if settings.retire_jobs_per_delete_max > 0 else 2000)
+    jobs_per_delete_max = (settings.retire_jobs_per_delete_max if settings.retire_jobs_per_delete_max > 0 else 2000)
     db_num_jobs = get_jobs(fmt='orm', trigger_post_process=False).count()
     logger.info('(retire_jobs) number of jobs in DB is %s', db_num_jobs)
 
@@ -2133,13 +2133,13 @@ def retire_jobs(ndays=settings.retire_jobs_ndays, skip_unprocessed=False, dry_ru
     logger.info('(retire_jobs) number of jobs older than %s days is %s (%s excluding model-associated)',
                 ndays, num_jobs_total, num_jobs)
 
-    if num_jobs <= JOBS_PER_DELETE_MAX:
+    if num_jobs <= jobs_per_delete_max:
         # can delete in one swoop, when less than max.
         return delete_jobs([], force=True, before=-ndays,
                            fltr=no_model_fltr,
                            skip_unprocessed=skip_unprocessed, dry_run=dry_run)
 
-    logger.warning('(retire_jobs) will be deleting jobs in chunks of %d', JOBS_PER_DELETE_MAX)
+    logger.warning('(retire_jobs) will be deleting jobs in chunks of %d', jobs_per_delete_max)
 
     tot_num_deleted = 0
     num_delete_attempts = 0  # keep track of num we attempt to delete
@@ -2148,10 +2148,10 @@ def retire_jobs(ndays=settings.retire_jobs_ndays, skip_unprocessed=False, dry_ru
     while num_delete_attempts < num_jobs:
         logger.info('%d jobs to go', num_jobs - num_delete_attempts)
 
-        _attempt_to_delete_max = (num_delete_attempts + JOBS_PER_DELETE_MAX) <= num_jobs
+        _attempt_to_delete_max = (num_delete_attempts + jobs_per_delete_max) <= num_jobs
         limit = 0
         if _attempt_to_delete_max:
-            limit = JOBS_PER_DELETE_MAX
+            limit = jobs_per_delete_max
         else:
             limit = num_jobs - num_delete_attempts
 

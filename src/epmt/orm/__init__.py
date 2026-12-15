@@ -17,11 +17,13 @@ if settings.orm == 'sqlalchemy':
 logger = getLogger(__name__)
 
 def orm_get_or_create(model, **kwargs):
+    """Look up a matching model instance or create one; this is not atomic."""
     # Note, this function is not ATOMIC- There is a potential for a race condition here. TODO
     return orm_get(model, **kwargs) or orm_create(model, **kwargs)
 
 
 def orm_db_provider():
+    """Identify the database provider from the configured connection."""
     if 'postgres' in settings.db_params.get('url', settings.db_params.get('provider')):
         return 'postgres'
     if 'sqlite' in settings.db_params.get('url', settings.db_params.get('provider')):
@@ -30,14 +32,17 @@ def orm_db_provider():
 
 
 def orm_in_memory():
+    """Return whether the configured database is in memory."""
     return 'memory' in settings.db_params.get('url', settings.db_params.get('provider'))
 
 
 def orm_drop_db():
+    """Drop the configured database schema through the ORM setup path."""
     return setup_db(settings, drop=True)
 
 
 def orm_sql(sql):
+    """Execute a raw SQL statement using the current backend."""
     return orm_raw_sql(sql)
 
 
