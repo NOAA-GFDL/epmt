@@ -13,7 +13,7 @@ and then edit the copied over file
 from getpass import getuser
 from os import path
 
-from epmt.epmtlib import get_install_root
+from epmt._paths import get_install_root
 
 jobid_env_list = [
     "SLURM_JOB_ID",

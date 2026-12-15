@@ -4,6 +4,8 @@ import unittest
 import logging
 from io import BytesIO, StringIO
 from pathlib import Path
+from subprocess import run
+from sys import executable
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -109,8 +111,14 @@ class EPMTLib(unittest.TestCase):
 
     def test_install_root_in_epmt_named_prefix(self):
         """Resolve the package root when a parent directory is also named epmt."""
-        with patch('epmt.epmtlib.__file__', '/opt/epmt/epmt/epmtlib.py'):
+        with patch('epmt._paths.__file__', '/opt/epmt/epmt/_paths.py'):
             self.assertEqual(get_install_root(), '/opt/epmt/epmt')
+
+    def test_settings_load_without_epmtlib(self):
+        """A fresh settings import does not load the general-purpose library."""
+        run([executable, '-c',
+             "import sys; import epmt.epmt_settings; assert 'epmt.epmtlib' not in sys.modules"],
+            check=True)
 
     def test_logfn(self):
         """Capture a decorated function's call in the package logger."""

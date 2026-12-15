@@ -11,10 +11,11 @@ from io import StringIO
 from json import dumps, loads
 from logging import getLogger, DEBUG, ERROR, INFO, WARNING, CRITICAL
 from os import environ, unlink, getuid
-from os.path import abspath, dirname
 from pwd import getpwuid
 from subprocess import DEVNULL, call
 from time import time
+
+from epmt._paths import get_install_root as _get_install_root
 
 logger = getLogger(__name__)
 
@@ -1139,9 +1140,7 @@ def docs_module_index(mod, fmt=None):
     return out_str
 
 
-def get_install_root():
-    '''Return the directory containing the installed epmt package.'''
-    return dirname(abspath(__file__))
+get_install_root = _get_install_root
 
 
 def logfn(func):
