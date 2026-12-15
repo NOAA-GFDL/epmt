@@ -34,22 +34,22 @@ jobs:
       - name: Build epmt pip Package
         run: |
           echo "Building epmt package using python -m build"
-          python -m build src/
+          python -m build
 
       - name: Upload pip Package Artifacts
         uses: actions/upload-artifact@v7
         with:
           name: epmt-pip-packages
-          path: src/dist/*
+          path: dist/*
           if-no-files-found: error
 
       - name: Publish package to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: src/dist/
+          packages-dir: dist/
 
 #      - name: Publish package to Test PyPI
 #        uses: pypa/gh-action-pypi-publish@release/v1
 #        with:
-#          packages-dir: src/dist/
+#          packages-dir: dist/
 #          repository-url: https://test.pypi.org/legacy/

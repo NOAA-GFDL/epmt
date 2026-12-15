@@ -86,7 +86,7 @@ just `command -v`.
 ## Build Commands
 ```bash
 make python-dist                 # offline sdist build; Python build tools must be installed
-python3 -m pip install src/dist/epmt-*.tar.gz  # install
+python3 -m pip install dist/epmt-*.tar.gz  # install
 TZ=UTC pytest -x -vv src/epmt/test/test_query.py  # run a specific test
 pylint --rcfile pylintrc --fail-under 7.1 src/epmt  # lint
 ```

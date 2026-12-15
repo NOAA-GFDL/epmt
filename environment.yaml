@@ -10,7 +10,7 @@
 #   conda activate epmt
 #
 # Editable install (from the repo root, ~/Working/epmt):
-#   pip install -e src/
+#   pip install -e .
 #
 # The environment supplies dependencies only; install epmt separately.
 # After pulling new commits, re-run the pip install line above if
@@ -53,6 +53,6 @@ dependencies:
   
 #  # --- docs extras -------------------------------------------------- (NOT TESTED)
 #  - conda-forge::livereload
-#  - conda-forge::mkdocs
+#  - conda-forge::mkdocs>=1.6,<2
 #  - conda-forge::mkdocs_git_committers_plugin
 #  - conda-forge::mkdocs_theme_bootstrap4

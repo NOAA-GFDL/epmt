@@ -25,7 +25,7 @@ lint:
 install-py3-conda:
 	set -e
 	conda env create --file environment.yaml
-	conda run --name epmt python -m pip install -e src/
+	conda run --name epmt python -m pip install -e .
 
 install-deps:
 	@echo "(install-deps) whoami: $(shell whoami)"
@@ -36,12 +36,10 @@ install-deps:
 # Build tools must already be installed; packaging never downloads or compiles papiex.
 python-dist:
 	set -e
-	cp README.md src/README.md
 	@echo "(python-dist) whoami: $(shell whoami)"
 	@echo "**********************************************************"
 	@echo "********** python3 -m build --sdist **********************"
 	@echo "**********************************************************"	
-	cd src
 	python3 -m build --sdist --no-isolation
 	chmod a+r dist/*
 
@@ -59,7 +57,7 @@ clean:
 
 distclean:
 	@echo "(distclean) whoami: $(shell whoami)"
-	- rm -f settings.py src/dist/*
+	- rm -f settings.py dist/*
 	- rm -rf site
 
 dockerclean:

@@ -16,13 +16,13 @@ Create the development environment from the repository root:
 ```bash
 conda env create -f environment.yaml
 conda activate epmt
-python -m pip install -e src/
+python -m pip install -e .
 ```
 
 To install into an existing Python environment:
 
 ```bash
-python -m pip install ./src
+python -m pip install .
 ```
 
 EPMT is distributed as a Python package, not a standalone executable bundle.
@@ -55,7 +55,7 @@ the repository root:
 ```bash
 python -m pip install build 'setuptools>=80.9' wheel
 make python-dist
-python -m pip install src/dist/epmt-*.tar.gz
+python -m pip install dist/epmt-*.tar.gz
 ```
 
 With the build tools installed, `make python-dist` needs neither network access

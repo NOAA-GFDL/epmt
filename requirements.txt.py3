@@ -2,7 +2,7 @@
 # (runtime + every optional extra + offline packaging). Transitive dependencies are
 # resolved automatically by pip and are intentionally omitted.
 #
-# The canonical dependency specification lives in src/pyproject.toml.
+# The canonical dependency specification lives in pyproject.toml.
 # If you only need the runtime package: pip install epmt
 # For a specific extra:                 pip install epmt[test]
 # For everything:                       pip install epmt[all]
@@ -34,6 +34,6 @@ pytest
 
 # -- docs ------------------------------------------------------------------
 livereload
-mkdocs
+mkdocs>=1.6,<2
 mkdocs-git-committers-plugin
 mkdocs-theme-bootstrap4

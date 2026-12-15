@@ -68,9 +68,7 @@ jobs:
           python-version: "3.14"
 
       - name: Install epmt from the checkout
-        run: |
-          cp README.md src/README.md
-          python -m pip install --no-build-isolation ./src
+        run: python -m pip install --no-build-isolation .
 
       - name: Configure epmt to use PostgreSQL
         if: matrix.db_backend == 'postgres'

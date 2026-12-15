@@ -19,7 +19,7 @@ ENV CONDA_PREFIX=/opt/conda/envs/epmt
 
 WORKDIR /opt/epmt
 COPY src ./src
-COPY README.md ./src/README.md
-RUN python -m pip install --no-build-isolation ./src
+COPY pyproject.toml MANIFEST.in README.md LICENSE ./
+RUN python -m pip install --no-build-isolation .
 CMD ["epmt", "unittest"]
 

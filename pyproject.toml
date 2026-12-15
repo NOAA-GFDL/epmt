@@ -42,7 +42,7 @@ dependencies = [
 [project.optional-dependencies]
 docs = [ # Documentation generation
     "livereload",
-    "mkdocs",
+    "mkdocs>=1.6,<2",
     "mkdocs-git-committers-plugin",
     "mkdocs-theme-bootstrap4",
 ]
@@ -65,13 +65,13 @@ epmt = "epmt.cli:main"
 
 [tool.setuptools]
 include-package-data = false
-package-dir = {"" = "."}
+package-dir = {"" = "src"}
 
 [tool.setuptools.dynamic]
 version = {attr = "epmt.epmtlib.__version__"}
 
 [tool.setuptools.packages.find]
-where = ["."]
+where = ["src"]
 
 [tool.setuptools.package-data]
 epmt = [

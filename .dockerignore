@@ -13,6 +13,8 @@ old
 db
 *.sqlite
 *.sqlite3
+build
+dist
 src/build
 src/dist
 src/*.egg-info

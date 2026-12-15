@@ -14,7 +14,7 @@ This ensures hyperlinks generated lead to direct HTML files, not directories con
 Run these commands from the repository root. Install MkDocs:
 
 ```sh
-pip install mkdocs
+pip install 'mkdocs>=1.6,<2'
 ```
 
 To serve a live-updating local preview:
