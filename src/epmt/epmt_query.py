@@ -344,7 +344,7 @@ def op_roots(jobs, tag, fmt='dict'):
         op_procs_pk = [p.id for p in op_procs]
         root_op_procs = op_procs.join(
             parent_process,
-            Process.parent).filter(
+            parent_process.id == Process.parent_id).filter(
             ~parent_process.id.in_(op_procs_pk)).order_by(
             Process.jobid,
             Process.start)
