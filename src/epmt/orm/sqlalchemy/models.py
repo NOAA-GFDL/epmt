@@ -217,6 +217,11 @@ class Job(with_metaclass(CommonMeta, Base)):
                               back_populates="jobs",
                               secondary=refmodel_job_associations_table)
 
+    @property
+    def is_post_processed(self):
+        """Return whether the job has completed post-processing."""
+        return (self.info_dict or {}).get('post_processed', 0) > 0
+
     # representation
     def __repr__(self):
         try:

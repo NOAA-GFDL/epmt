@@ -394,6 +394,13 @@ def orm_jobs_col(jobs):
     return jobs
 
 
+@db_session
+def _is_job_post_processed(jobid):
+    from .models import Job
+
+    return Job[jobid].is_post_processed
+
+
 def orm_to_dict(obj, **kwargs):
     """Serialize a model to a dictionary, post-processing jobs by default."""
     from .models import Job, Process, Host, ReferenceModel
@@ -401,13 +408,10 @@ def orm_to_dict(obj, **kwargs):
 
     # we need to make sure jobs are post-processed first and foremost
     # This step has to be done before we get a dict from the object
-    if isinstance(obj, Job):
-        from epmt.epmt_query import is_job_post_processed
-        if not is_job_post_processed(obj.jobid):
-            from epmt.epmt_job import post_process_job
-            trigger_pp = kwargs.get('trigger_post_process', True)
-            if trigger_pp:
-                post_process_job(obj.jobid)  # as a side-effect obj.proc_sums will be populated
+    if (isinstance(obj, Job) and not _is_job_post_processed(obj.jobid)
+            and kwargs.get('trigger_post_process', True)):
+        from epmt.epmt_job import post_process_job
+        post_process_job(obj.jobid)  # as a side-effect obj.proc_sums will be populated
 
     d = obj.__dict__.copy()
     excludes = kwargs['exclude'] if 'exclude' in kwargs else []

@@ -3132,9 +3132,7 @@ def is_job_post_processed(job):
     '''
     if isinstance(job, str):
         job = Job[job]
-    # only processed jobs have this set
-    info_dict = job.info_dict or {}
-    retval = info_dict.get('post_processed', 0) > 0
+    retval = job.is_post_processed
     logger.debug("is_job_post_processed(%s): %s",job.jobid, retval)
     return retval
 

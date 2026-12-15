@@ -610,8 +610,7 @@ def _is_job_post_processed_internal(job):
     """Internal version - caller must ensure session context."""
     if isinstance(job, str):
         job = Job[job]
-    info_dict = job.info_dict or {}
-    return info_dict.get('post_processed', 0) > 0
+    return job.is_post_processed
 
 @db_session
 @timing
