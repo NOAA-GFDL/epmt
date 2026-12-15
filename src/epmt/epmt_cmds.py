@@ -9,7 +9,6 @@ from os import environ, makedirs, mkdir, path, getpid, remove, uname
 from socket import gethostname
 from subprocess import run
 from glob import glob
-from sys import stderr
 from json import dumps, loads
 from shutil import copyfile, rmtree, move
 from re import match
@@ -23,6 +22,7 @@ import time
 from logging import getLogger, StreamHandler
 
 from cpuinfo import get_cpu_info
+from sqlalchemy.exc import OperationalError
 
 from epmt.epmtlib import ( get_username, epmt_logging_init, init_settings, conv_dict_byte2str, cmd_exists,
                            run_shell_cmd, safe_rm, dict_filter, check_fix_metadata, logfn )
@@ -56,13 +56,15 @@ def dump_config(outf, sep=":"):
     sep is used as the delimiter between key and value in each output line.
     '''
     print("\nsettings.py:", file=outf)
-    for key, value in sorted(settings.__dict__.items()):
+    config = dict(settings.__dict__)
+    config["install_prefix"] = settings.install_prefix
+    for key, value in sorted(config.items()):
         if not (key.startswith('__') or key.startswith('_') or key == 'ERROR'):
             if type(value) in [str, int, float, list, dict, bool]:
                 print(f"{key}{sep}{str(value)}", file=outf)
     print("\nenvironment variables (overrides settings.py):", file=outf)
     env_var_list = [
-        "PAPIEX_OSS_PATH", "PAPIEX_OUTPUT",
+        "PAPIEX_OSS_PATH", "PAPIEX_OUTPUT", "EPMT_INSTALL_PREFIX",
         "EPMT_DB_PROVIDER", "EPMT_DB_USER", "EPMT_DB_PASSWORD",
         "EPMT_DB_HOST", "EPMT_DB_DBNAME", "EPMT_DB_FILENAME"]
     # "provider", "user", "password", "host", "dbname", "filename" ]:
@@ -112,27 +114,32 @@ def read_job_metadata(jobdatafile):
 
 
 def write_job_epilog(jobdatafile, metadata):
+    """Write the epilog metadata as a binary pickle."""
     with open(jobdatafile, 'w+b') as file:
         pickle.dump(metadata, file)
         logger.debug("Pickled to %s", jobdatafile)
         return True
 
 def PrintFail():
+    """Print the failure indicator for a capability check."""
     print("\t" + bcolors.FAIL + "Fail" + bcolors.ENDC, flush=True)
 
 
 def PrintPass():
+    """Print the success indicator for a capability check."""
     print("\t" + bcolors.OKBLUE + "Pass" + bcolors.ENDC, flush=True)
 
 
 def PrintWarning():
+    """Print the success indicator in the warning color."""
     print("\t" + bcolors.WARNING + "Pass" + bcolors.ENDC, flush=True)
 
 
 def verify_install_prefix():
     '''Verify that the papiex install directory contains the required shared libraries.'''
     install_prefix = settings.install_prefix
-    print("settings.install_prefix =",install_prefix, end='')
+    print("settings.install_prefix =", install_prefix,
+          f"({settings._install_prefix_source()})", end='')
 
     retval = True
     # Check for bad stuff and shortcut
@@ -148,11 +155,10 @@ def verify_install_prefix():
         #"/bin/papi_command_line",
     ]
     for e in papiex_shared_obj_file_list:
-        cmd = "ls -l " + install_prefix + e + ">/dev/null 2>&1"
-        logger.info("\t%s", cmd)
-        return_code = run(cmd, shell=True).returncode
-        if return_code != 0:
-            logger.error("%s failed", cmd)
+        lib_path = install_prefix + e
+        logger.info("\t%s", lib_path)
+        if not path.isfile(lib_path):
+            logger.error("papiex not found: %s", lib_path)
             retval = False
 
     if retval:
@@ -181,11 +187,11 @@ def verify_epmt_output_prefix():
         return create_job_dir(str2)
 
     # Test create (or if it exists)
-    if testdir(opf) == False:
+    if testdir(opf) is False:
         retval = False
 
     # Test make a subdir
-    if testdir(opf + "tmp") == False:
+    if testdir(opf + "tmp") is False:
         retval = False
 
     # Test to make sure we can access it
@@ -267,10 +273,9 @@ def verify_db_params():
         if not setup_db(settings):
             PrintFail()
             return False
-        else:
-            PrintPass()
-            return True
-    except ImportError as e:
+        PrintPass()
+        return True
+    except (ImportError, OperationalError) as e:
         logger.error("Error setting up DB: %s", str(e))
         PrintFail()
         return False
@@ -283,7 +288,7 @@ def verify_perf():
     print(f, end='')
 
     try:
-        with open(f, 'r') as content_file:
+        with open(f, encoding='ascii') as content_file:
             value = int(content_file.read())
             print(" = ", value, end='')
             if value > 2:
@@ -320,7 +325,8 @@ def verify_stage_command():
     target = f'{dest}/{tmpfile}'
     try:
         safe_rm(target)
-        open(inp, 'a').close()
+        with open(inp, 'ab'):
+            pass
         run_shell_cmd(stage_cmd, inp, dest)
     except Exception as e:
         logger.error("Stage command failed: %s", e)
@@ -546,11 +552,11 @@ def setup_vars():
     return jobid, dir, file
 
 def started_metadata_file(filename):
-    # Append .tmp to filename
+    """Return the temporary metadata path used before a job stops."""
     return filename + ".tmp"
 
 def stopped_metadata_file(filename):
-    # what is this?
+    """Return the final metadata path used after a job stops."""
     return filename
 
 
@@ -579,9 +585,8 @@ def epmt_start_job(keep_going=True, other=None):
         if keep_going:
             logger.warning("job is already started, ignoring")
             return True
-        else:
-            logger.error("job is already started")
-            return False
+        logger.error("job is already started")
+        return False
 
     # this means we are calling epmt start after a stop, this is not supported
     if path.exists( stopped_metadata_file( global_metadatafile ) ):
@@ -589,9 +594,8 @@ def epmt_start_job(keep_going=True, other=None):
         if keep_going:
             logger.warning("job is already complete, ignoring")
             return True
-        else:
-            logger.error("job is already complete")
-            return False
+        logger.error("job is already complete")
+        return False
 
     if create_job_dir( global_datadir ) is False:
         return False
@@ -622,9 +626,8 @@ def epmt_stop_job(keep_going=True, other=None):
         if keep_going:
             logger.warning("job is already complete, ignoring")
             return True
-        else:
-            logger.error("job is already complete")
-            return False
+        logger.error("job is already complete")
+        return False
 
     start_metadata = read_job_metadata( started_metadata_file( global_metadatafile ) )
     if not start_metadata:
@@ -697,10 +700,9 @@ def epmt_dump_metadata(filelist, key=None):
             except KeyError:
                 logger.error('Did not find %s in tar file', "job_metadata")
                 return False
-            else:
-                logger.info('%s is %d bytes in archive', info.name, info.size)
-                f = tar.extractfile(info)
-                metadata = read_job_metadata_direct(f)
+            logger.info('%s is %d bytes in archive', info.name, info.size)
+            f = tar.extractfile(info)
+            metadata = read_job_metadata_direct(f)
         else:
             metadata = read_job_metadata(f)
 
@@ -940,6 +942,7 @@ def _papiex_opt_bycpu(o):
 
 # We defer to CPU matches before HOSTNAME matches
 def get_papiex_options(s):
+    """Combine the configured default, host, and CPU instrumentation options."""
     option_h = _papiex_opt_byhost(s)
     option_c = _papiex_opt_bycpu(s)
     option_d = s.papiex_options  # The non-arch specific options
@@ -1644,11 +1647,10 @@ def submit_to_db(inputf, pattern, dry_run=True):
         except KeyError:
             logger.error('Did not find %s in tar file %s', "job_metadata", inputf)
             return (False, 'Did not find metadata in tar file ' + inputf, ())
-        else:
-            logger.info('%s is %d bytes in tar file %s', info.name, info.size, inputf)
-            f = tar.extractfile(info)
-            metadata = read_job_metadata_direct(f)
-            filedict = get_filedict(None, settings.input_pattern, tar)
+        logger.info('%s is %d bytes in tar file %s', info.name, info.size, inputf)
+        f = tar.extractfile(info)
+        metadata = read_job_metadata_direct(f)
+        filedict = get_filedict(None, settings.input_pattern, tar)
     else:
         metadata = read_job_metadata(inputf + "job_metadata")
         filedict = get_filedict(inputf, settings.input_pattern)
@@ -1657,8 +1659,8 @@ def submit_to_db(inputf, pattern, dry_run=True):
         return (False, 'missing job metadata', ())
 
     logger.info("%d hosts found: %s", len(filedict.keys()), filedict.keys())
-    for h in filedict.keys():
-        logger.info("host %s: %d files to import", h, len(filedict[h]))
+    for host, files in filedict.items():
+        logger.info("host %s: %d files to import", host, len(files))
 
     # empty tuple in return object represents the submit details
     # It's empty because we didn't actually submit anything (dry-run)
@@ -1898,11 +1900,10 @@ def epmt_entrypoint(args):
             return start_daemon(args.foreground,
                                 **daemon_args)
 
-        elif args.stop:
+        if args.stop:
             return stop_daemon()
 
-        else:
-            return print_daemon_status()
+        return print_daemon_status()
 
     # submit does the drop on its own, so here we handle... Ian: why was this sentence never finished??
     if args.command == 'drop':

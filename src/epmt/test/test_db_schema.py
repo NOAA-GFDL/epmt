@@ -3,7 +3,9 @@ tests for epmt database schema
 '''
 
 
+import builtins
 import unittest
+from importlib.util import resolve_name
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -13,8 +15,8 @@ from sqlalchemy import create_engine, inspect, text
 from epmt import epmt_settings as settings
 from epmt.orm import setup_db, orm_db_provider, db_session
 from epmt.epmtlib import timing, capture
-from epmt.orm.sqlalchemy.models import Process
-from epmt.orm.sqlalchemy.general import orm_dump_schema, orm_get, Session
+from epmt.orm.sqlalchemy.models import Job, Process
+from epmt.orm.sqlalchemy.general import orm_dump_schema, orm_get, orm_to_dict, Session
 import epmt.orm.sqlalchemy.general as orm_general
 
 @timing
@@ -23,6 +25,7 @@ def setUpModule():
 
 
 class EPMTDBSchema(unittest.TestCase):
+    """Verify that the database schema has the expected tables and column types."""
 
     def test_postgresql_driver(self):
         db_params = {'url': 'postgresql://localhost/epmt'}
@@ -37,8 +40,30 @@ class EPMTDBSchema(unittest.TestCase):
                 engine.dispose()
 
     def test_mapper_lookup(self):
-        mapper = orm_general.get_mapper(Process.__table__)
+        mapper = orm_general.get_mapper(inspect(Process).local_table)
         self.assertIs(mapper.class_, Process)
+
+    @db_session
+    def test_job_serialization_does_not_import_query(self):
+        """Serializing an unprocessed job uses the ORM without loading the query API."""
+        original_import = builtins.__import__
+
+        def guarded_import(name, global_vars=None, local_vars=None, fromlist=(), level=0):
+            qualified_name = resolve_name('.' * level + name, global_vars['__package__']) if level else name
+            if (qualified_name == 'epmt.epmt_query'
+                    or (qualified_name == 'epmt' and 'epmt_query' in (fromlist or ()))):
+                self.fail('ORM serialization must not import epmt_query')
+            return original_import(name, global_vars, local_vars, fromlist, level)
+
+        job = Job(jobid='serialization-import-test', info_dict={})
+        Session.add(job)
+        Session.flush()
+        try:
+            with patch.object(builtins, '__import__', guarded_import):
+                orm_to_dict(job, trigger_post_process=False)
+            self.assertFalse(job.is_post_processed)
+        finally:
+            Session.delete(job)
 
     def test_drop_extra_tables_commits(self):
         with TemporaryDirectory(prefix='epmt-schema-') as tmp:

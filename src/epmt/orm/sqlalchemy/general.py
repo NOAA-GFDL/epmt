@@ -14,23 +14,25 @@ from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
 from sqlalchemy.orm.query import Query
 
 import epmt.epmt_settings as settings
+from .._config import orm_in_memory as _orm_in_memory
+from ._job_selection import orm_is_query, orm_jobs_col
+from ._session import Base, Session, orm_get
 
 logger = getLogger(__name__)
 
 logger.info('sqlalchemy orm selected')
-Base = declarative_base()
 
 # we use this to keep track of db_session nesting since we only
 # want to commit and remove the session when the top of the stack is popped
 thr_data = threading.local()
 thr_data.nestlevel = 0
 thr_data.session = None
-Session = scoped_session(sessionmaker(future=True))
 engine = None
 db_setup_complete = False
 
 ### sqlalchemy-specific API implementation ###
 def db_session(func):
+    """Run a function within the current thread's managed database session."""
     @wraps(func)
     def wrapper(*args, **kwargs):
         if not hasattr(thr_data, 'session') or thr_data.session is None:
@@ -96,6 +98,7 @@ def _connect_engine():
 
 
 def setup_db(settings, drop=False, create=True):
+    """Initialize the configured database, optionally dropping its existing schema."""
     global db_setup_complete
     global engine
 
@@ -125,8 +128,7 @@ def setup_db(settings, drop=False, create=True):
             connection.execute(text('DROP TABLE IF EXISTS alembic_version'))
 
     # migrations won't work with in-memory databases
-    from epmt.orm import orm_in_memory
-    if orm_in_memory():
+    if _orm_in_memory():
         generate_schema_from_models()
     else:
         check_and_apply_migrations()
@@ -176,20 +178,6 @@ def generate_schema_from_models():
     return True
 
 
-def orm_get(model, pk=None, **kwargs):
-    '''
-    example:
-        orm_get(Job, '6355501')
-    or:
-        orm_get(User, name='John.Doe')
-    '''
-    #return Session.query(model).get(pk) if (pk is not None) else Session.query(model).filter_by(**kwargs).one_or_none()
-    if pk is not None:
-        return Session.get(model, pk)
-    else:
-        return Session.query(model).filter_by(**kwargs).one_or_none()
-
-
 # def orm_get_or_create(model, **kwargs):
 #     o = Session.query(model).with_for_update(of=model).filter_by(**kwargs).one()
 #     if not o:
@@ -200,6 +188,7 @@ def orm_get(model, pk=None, **kwargs):
 
 
 def orm_findall(model, **kwargs):
+    """Return a query for all rows matching the supplied field values."""
     return Session.query(model).filter_by(**kwargs)
 
 
@@ -213,6 +202,7 @@ def orm_findall(model, **kwargs):
 
 
 def orm_create(model, **kwargs):
+    """Add and flush a new instance in the current session."""
     o = model(**kwargs)
     Session.add(o)
     Session.flush()
@@ -220,10 +210,12 @@ def orm_create(model, **kwargs):
 
 
 def orm_delete(o):
+    """Mark a model instance for deletion in the current session."""
     Session.delete(o)
 
 
 def orm_delete_jobs(jobs, use_orm=False):
+    """Delete jobs and associated data, using bulk SQL unless ORM deletion is requested."""
 
     if use_orm:
         # do a slow delete using ORM
@@ -272,6 +264,7 @@ def orm_delete_jobs(jobs, use_orm=False):
 
 
 def orm_delete_refmodels(ref_ids):
+    """Delete reference models by ID and return the number deleted."""
     from .models import ReferenceModel
     ref_models = Session.query(ReferenceModel).filter(ReferenceModel.id.in_(ref_ids))
     n = ref_models.count()
@@ -290,24 +283,22 @@ def orm_delete_refmodels(ref_ids):
 
 
 def orm_commit():
+    """Commit the active ORM session."""
     return Session.commit()
 
 
 def orm_add_to_collection(collection, item):
+    """Append one item or the contents of a list to a collection."""
     if isinstance(item, list):
         for o in item:
             collection.append(o)
         return collection
-    else:
-        return collection.append(item)
+    return collection.append(item)
 
 
 def orm_sum_attribute(collection, attribute):
-    return sum( [getattr(c, attribute) for c in collection] )
-
-
-def orm_is_query(obj):
-    return isinstance(obj, Query)
+    """Sum the values of an attribute across the collection."""
+    return sum(getattr(c, attribute) for c in collection)
 
 
 def orm_procs_col(procs):
@@ -357,61 +348,24 @@ def orm_procs_col(procs):
     return procs
 
 
-def orm_jobs_col(jobs):
-    """
-    This is an internal function that returns a Job Query object.
-    The input can be collection of jobs specified as a string, a list
-    of strings, list of dicts, a dataframe or a list of Job objects.
-    """
-    from pandas import DataFrame
-    from epmt.epmtlib import isString
+@db_session
+def _is_job_post_processed(jobid):
     from .models import Job
 
-    if orm_is_query(jobs):
-        return jobs
-
-    if not ( isinstance(jobs, DataFrame) or jobs ):
-        return Session.query(Job)
-
-    if isinstance(jobs, DataFrame):
-        jobs = list(jobs['jobid'])
-
-    if isString(jobs):
-        if ',' in jobs:
-            # jobs a string of comma-separated job ids
-            jobs = [j.strip() for j in jobs.split(",")]
-        else:
-            # job is a single jobid
-            jobs = Session.query(Job).filter_by(jobid=jobs)
-
-    if isinstance(jobs, Job):
-        # is it a singular job?
-        return Session.query(Job).filter(Job.jobid == jobs.jobid)
-
-    if type(jobs) in [list, set]:
-        # jobs is a list of Job objects or a list of jobids or a list of dicts
-        # so first convert the dict list to a jobid list
-        jobs = [j['jobid'] if isinstance(j, dict) else j for j in jobs]
-        jobs = [j.jobid if isinstance(j, Job) else j for j in jobs]
-        # and now convert to a Query object so the user can chain
-        jobs = Session.query(Job).filter(Job.jobid.in_(jobs))
-
-    return jobs
+    return Job[jobid].is_post_processed
 
 
 def orm_to_dict(obj, **kwargs):
+    """Serialize a model to a dictionary, post-processing jobs by default."""
     from .models import Job, Process, Host, ReferenceModel
     from epmt.epmtlib import isString
 
     # we need to make sure jobs are post-processed first and foremost
     # This step has to be done before we get a dict from the object
-    if isinstance(obj, Job):
-        from epmt.epmt_query import is_job_post_processed
-        if not is_job_post_processed(obj.jobid):
-            from epmt.epmt_job import post_process_job
-            trigger_pp = kwargs.get('trigger_post_process', True)
-            if trigger_pp:
-                post_process_job(obj.jobid)  # as a side-effect obj.proc_sums will be populated
+    if (isinstance(obj, Job) and not _is_job_post_processed(obj.jobid)
+            and kwargs.get('trigger_post_process', True)):
+        from epmt.epmt_job import post_process_job
+        post_process_job(obj.jobid)  # as a side-effect obj.proc_sums will be populated
 
     d = obj.__dict__.copy()
     excludes = kwargs['exclude'] if 'exclude' in kwargs else []
@@ -460,6 +414,7 @@ def orm_to_dict(obj, **kwargs):
 
 
 def orm_get_procs(jobs, tags, fltr, order, limit, offset, when, hosts, exact_tag_only, columns=None):
+    """Build a process query filtered by job, tag, time, or host."""
     from .models import Process, Host
     from epmt.epmtlib import tags_list, isString
     from datetime import datetime
@@ -521,6 +476,7 @@ def orm_get_procs(jobs, tags, fltr, order, limit, offset, when, hosts, exact_tag
 
 def orm_get_jobs(qs, tags, fltr, order, limit, offset, when, before, after,
                  hosts, annotations, analyses, exact_tag_only, processed=None):
+    """Apply job filters, ordering, and pagination to an existing query."""
     from .models import Job, Host
     from epmt.epmtlib import tags_list, isString, tag_from_string
     from datetime import datetime
@@ -640,6 +596,7 @@ def _analyses_filter(qs, analyses):
 
 def orm_get_refmodels(name=None, tag=None, fltr=None, limit=0,
                       order=None, before=None, after=None, exact_tag_only=False):
+    """Query reference models by name, tags, and creation time."""
     if tag is None:
         tag = {}
     from .models import ReferenceModel
@@ -677,8 +634,7 @@ def orm_dump_schema(show_attributes=True):
     if show_attributes:
         # we only use the metadata for in-memory databases. For all
         # persistent backends, the migration scripts are the source of truth.
-        from epmt.orm import orm_in_memory
-        if not orm_in_memory():
+        if not _orm_in_memory():
             return alembic_dump_schema()
 
         # alteratively return [t.name for t in Base.metadata.sorted_tables]
@@ -758,6 +714,7 @@ def orm_raw_sql(sql, commit=False):
 
 
 def set_sql_debug(discard):
+    """Explain how to configure SQL debugging when on-the-fly changes are unsupported."""
     print('setting/unsetting SQL debug is not supported on-the-fly')
     print('Try changing the value of the "echo" key in the settings.py:db_params')
     return False
@@ -787,6 +744,7 @@ def chdir_for_alembic_and_restore_cwd(function):
 
 @chdir_for_alembic_and_restore_cwd
 def check_and_apply_migrations():
+    """Upgrade the configured database if it is behind the packaged schema."""
     from alembic import config, script
     database_schema_version = get_db_schema_version()
     alembic_cfg = config.Config('alembic.ini')
@@ -803,6 +761,7 @@ def check_and_apply_migrations():
 
 @chdir_for_alembic_and_restore_cwd
 def get_db_schema_version():
+    """Return the configured database's current Alembic revision."""
     from alembic.runtime import migration
     engine = _connect_engine()
     with engine.begin() as conn:
@@ -813,6 +772,7 @@ def get_db_schema_version():
 
 @chdir_for_alembic_and_restore_cwd
 def migrate_db():
+    """Apply pending Alembic migrations up to the packaged head revision."""
     from alembic import config, script
     alembic_cfg = config.Config('alembic.ini')
     script_ = script.ScriptDirectory.from_config(alembic_cfg)

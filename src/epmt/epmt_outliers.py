@@ -1743,13 +1743,11 @@ def feature_scatter_plot(jobs, features=None, outfile='', annotate=False):
         color='jobid',
         title='2-feature plot')
     plt.update_traces(textposition='top center')
-    plt.update_layout(
-        xaxis=dict(title_text=features[0] + x_label_ext),)
+    plt.update_layout(xaxis={'title_text': features[0] + x_label_ext})
     if outfile:
         print('Plotly Cannot export static images, Feature coming soon')
         return None
-    else:
-        return plt
+    return plt
 
 
 # Sanitize feature list by removing blacklisted features

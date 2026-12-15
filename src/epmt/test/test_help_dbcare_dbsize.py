@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 # register JSONB -> JSON for SQLite so in-memory tests can create tables
 @compiles(JSONB, "sqlite")
-def _compile_jsonb_sqlite(type_, compiler, **kw):
+def _compile_jsonb_sqlite(_type, _compiler, **_kw):
     return "JSON"
 
 from epmt import epmt_settings as settings
@@ -29,6 +29,7 @@ _orig_db_params = settings.db_params.copy()
 
 
 def setUpModule():
+    """Initialize an in-memory SQLite database for the command tests."""
     # reset engine so we get a fresh in-memory SQLite DB
     orm_general.engine = None
     orm_general.db_setup_complete = False
@@ -37,6 +38,7 @@ def setUpModule():
 
 
 def tearDownModule():
+    """Restore the configured database parameters."""
     settings.db_params = _orig_db_params
 
 

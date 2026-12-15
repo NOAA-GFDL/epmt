@@ -1,0 +1,2 @@
+# Older builds may retain native libraries in egg-info/SOURCES.txt.
+global-exclude *.so*

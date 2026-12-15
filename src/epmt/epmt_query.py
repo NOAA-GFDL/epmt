@@ -259,8 +259,8 @@ def get_roots(jobs, fmt='dict'):
     This function is a thin-wrapper around `get_procs`
     '''
     compute_process_trees(jobs)
-    return get_procs(jobs, order=Process.start, fltr=((Process.parent == None)  # pylint: disable=singleton-comparison
-                     if settings.orm == 'sqlalchemy' else 'p.parent == None'), fmt=fmt)
+    fltr = Process.parent_id.is_(None) if settings.orm == 'sqlalchemy' else 'p.parent == None'
+    return get_procs(jobs, order=Process.start, fltr=fltr, fmt=fmt)
 
 
 @db_session
@@ -340,12 +340,12 @@ def op_roots(jobs, tag, fmt='dict'):
     op_procs = get_procs(jobs, tag, fmt='orm')
     if settings.orm == 'sqlalchemy':
         from sqlalchemy.orm import aliased
-        ProcessAlias = aliased(Process)
+        parent_process = aliased(Process)
         op_procs_pk = [p.id for p in op_procs]
         root_op_procs = op_procs.join(
-            ProcessAlias,
-            Process.parent).filter(
-            ~ProcessAlias.id.in_(op_procs_pk)).order_by(
+            parent_process,
+            parent_process.id == Process.parent_id).filter(
+            ~parent_process.id.in_(op_procs_pk)).order_by(
             Process.jobid,
             Process.start)
     else:
@@ -1860,31 +1860,25 @@ op_duration_method: string, optional
     for t in tags:
         logger.debug('  processing op: %s', t)
 
-        # group the Query response we got by jobid
-        # we use group_concat to join the thread_sums json into a giant string
-        if settings.orm == 'sqlalchemy':
+        # PostgreSQL uses an array aggregate instead of SQLite's group_concat.
+        if 'postgres' in settings.db_params.get('url', ''):
+            concat_threads_sums = func.array_to_string(
+                func.array_agg(Process.threads_sums), '@@@')
+        else:
+            concat_threads_sums = func.group_concat(
+                Process.threads_sums, '@@@')
 
-            # postgres doesn't have an group_concat, so we first aggregate into an
-            # an array and then join the array elements into a string using a separator
-            if 'postgres' in settings.db_params.get('url', ''):
-                concat_threads_sums = func.array_to_string(
-                    func.array_agg(Process.threads_sums), '@@@')
-            else:
-                concat_threads_sums = func.group_concat(
-                    Process.threads_sums, '@@@')
-
-            # group processes by job
-            procs_grp_by_job = orm_get_procs(
-                jobs, t, None, None, 0, 0, None, [], exact_tags_only, [
-                    Process.jobid,
-                    func.count(Process.id),
-                    func.min(Process.start),
-                    func.max(Process.end),
-                    func.sum(Process.duration),
-                    func.sum(Process.cpu_time),
-                    func.sum(Process.numtids),
-                    concat_threads_sums
-                ] ).group_by( Process.jobid ).order_by( Process.jobid )
+        procs_grp_by_job = orm_get_procs(
+            jobs, t, None, None, 0, 0, None, [], exact_tags_only, [
+                Process.jobid,
+                func.count(Process.id),
+                func.min(Process.start),
+                func.max(Process.end),
+                func.sum(Process.duration),
+                func.sum(Process.cpu_time),
+                func.sum(Process.numtids),
+                concat_threads_sums
+            ] ).group_by( Process.jobid ).order_by( Process.jobid )
 
         for row in procs_grp_by_job:
             (j, nprocs, start, end, duration, excl_cpu, n_tids, threads_sums_str) = row
@@ -2121,7 +2115,7 @@ def retire_jobs(ndays=settings.retire_jobs_ndays, skip_unprocessed=False, dry_ru
     if ndays <= 0:
         return 0
 
-    JOBS_PER_DELETE_MAX = (settings.retire_jobs_per_delete_max if settings.retire_jobs_per_delete_max > 0 else 2000)
+    jobs_per_delete_max = (settings.retire_jobs_per_delete_max if settings.retire_jobs_per_delete_max > 0 else 2000)
     db_num_jobs = get_jobs(fmt='orm', trigger_post_process=False).count()
     logger.info('(retire_jobs) number of jobs in DB is %s', db_num_jobs)
 
@@ -2133,13 +2127,13 @@ def retire_jobs(ndays=settings.retire_jobs_ndays, skip_unprocessed=False, dry_ru
     logger.info('(retire_jobs) number of jobs older than %s days is %s (%s excluding model-associated)',
                 ndays, num_jobs_total, num_jobs)
 
-    if num_jobs <= JOBS_PER_DELETE_MAX:
+    if num_jobs <= jobs_per_delete_max:
         # can delete in one swoop, when less than max.
         return delete_jobs([], force=True, before=-ndays,
                            fltr=no_model_fltr,
                            skip_unprocessed=skip_unprocessed, dry_run=dry_run)
 
-    logger.warning('(retire_jobs) will be deleting jobs in chunks of %d', JOBS_PER_DELETE_MAX)
+    logger.warning('(retire_jobs) will be deleting jobs in chunks of %d', jobs_per_delete_max)
 
     tot_num_deleted = 0
     num_delete_attempts = 0  # keep track of num we attempt to delete
@@ -2148,10 +2142,10 @@ def retire_jobs(ndays=settings.retire_jobs_ndays, skip_unprocessed=False, dry_ru
     while num_delete_attempts < num_jobs:
         logger.info('%d jobs to go', num_jobs - num_delete_attempts)
 
-        _attempt_to_delete_max = (num_delete_attempts + JOBS_PER_DELETE_MAX) <= num_jobs
+        _attempt_to_delete_max = (num_delete_attempts + jobs_per_delete_max) <= num_jobs
         limit = 0
         if _attempt_to_delete_max:
-            limit = JOBS_PER_DELETE_MAX
+            limit = jobs_per_delete_max
         else:
             limit = num_jobs - num_delete_attempts
 
@@ -2592,8 +2586,8 @@ def analyze_comparable_jobs(jobids, check_comparable=True, keys=('exp_name', 'ex
     for j in jobids:
         set_job_analyses(j, analyses, replace=True)
     msg = f'analyzed {len(jobids)} jobs'
-    for k in analyses:
-        msg += f'{len(analyses[k])} runs of {k}; '
+    for analysis, runs in analyses.items():
+        msg += f'{len(runs)} runs of {analysis}; '
     logger.info(msg)
     return num_analyses_runs
 
@@ -2773,20 +2767,12 @@ matching_keys : list of strings, optional
     # logger.info('doing a comparable_job_partitions on {0} jobs'.format(jobs.count()))
     for j in jobs:
         tag = j.tags
-        search_tuple = tuple([tag.get(k, '') for k in matching_keys])
+        search_tuple = tuple(tag.get(k, '') for k in matching_keys)
         if search_tuple in d:
             d[search_tuple].append(j.jobid)
         else:
             d[search_tuple] = [j.jobid]
-    # now assemble the dict into a list of tuples ordered by decreasing
-    # job count
-    l = []
-    for k in d.keys():
-        l.append((k, d[k]))
-
-    # sort the list in desc. order of cumulative job duration for the component
-    # v[1] is the list of jobids of a component
-    return sorted(l, key=lambda v: sum([Job[jobid].duration for jobid in v[1]]), reverse=True)
+    return sorted(d.items(), key=lambda part: sum(Job[jobid].duration for jobid in part[1]), reverse=True)
 
 
 def are_jobs_comparable(jobs, matching_keys=None):
@@ -3140,9 +3126,7 @@ def is_job_post_processed(job):
     '''
     if isinstance(job, str):
         job = Job[job]
-    # only processed jobs have this set
-    info_dict = job.info_dict or {}
-    retval = info_dict.get('post_processed', 0) > 0
+    retval = job.is_post_processed
     logger.debug("is_job_post_processed(%s): %s",job.jobid, retval)
     return retval
 
@@ -3348,28 +3332,28 @@ def verify_jobs(jobs):
 
 def print_scannable_op_metrics(jobs):
     """
-    Fetches and prints core operation metrics for a list of jobs, 
+    Fetches and prints core operation metrics for a list of jobs,
     split by jobid, op, and op_instance.
     """
     # 1. Fetch all uncompressed tags across the specified jobs
     all_tags = get_job_proc_tags(jobs, fold=False)
-    
+
     # 2. Extract unique pairs of 'op' and 'op_instance'
     combinations = {
-        (t.get('op'), t.get('op_instance')) 
-        for t in all_tags 
+        (t.get('op'), t.get('op_instance'))
+        for t in all_tags
         if 'op' in t and 'op_instance' in t
     }
-    
+
     # 3. Format them back into the list of dictionaries epmt expects
     split_tags = [{'op': op, 'op_instance': inst} for op, inst in combinations]
-    
-    # 4. Fetch the raw metrics (group_by_tag=False ensures jobid is kept)
-    df = get_op_metrics(jobs, tags=split_tags, fmt='pandas')
-    
-    # 5. Filter the DataFrame for maximum scannability and print
-    scannable_df = df[['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']]
+
+    columns = ['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']
+    scannable_df = pd.DataFrame(columns=columns)
+    if split_tags:
+        df = get_op_metrics(jobs, tags=split_tags, fmt='pandas')
+        if df is not None and not df.empty:
+            scannable_df = df[columns]
     print(scannable_df)
-    
-    # Return it just in case you want to capture it in a variable later
+
     return scannable_df

@@ -47,6 +47,7 @@ def tearDownModule():
 
 
 class EPMTShell(unittest.TestCase):
+    """Exercise the CLI job lifecycle through several shell entry points."""
 
     def test_run_auto(self):
         from epmt.epmt_cmds import epmt_run

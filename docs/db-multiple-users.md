@@ -19,7 +19,7 @@ When EPMT finds `EPMT_DB_URL` set in the environment, it will use
 that URI to connect to the database, and ignore the `db_params:url`
 parameter in `settings.py`.
 
-Please view `migrations/docker-entrypoint-initdb.d/init-user-db.sh`
+Please view `src/epmt/epmt_migrations/docker-entrypoint-initdb.d/init-user-db.sh`
 
 It is configured with 3 different accounts:
 
@@ -30,12 +30,12 @@ first-installed or after a new drop, it is recommended you run the following.
 
 ```bash
 EPMT_DB_URL=postgresql://<admin-user>:<admin-passwd>@postgres-host:5432/EPMT epmt -v migrate
-```bash
+```
 
 This will create the necessary tables and apply migrations. It is necessary
 to apply migrations using the admin account as shown above.
 
-If you inspect `migrations/docker-entrypoint-initdb.d/init-user-db.sh`, you will
+If you inspect `src/epmt/epmt_migrations/docker-entrypoint-initdb.d/init-user-db.sh`, you will
 spot a commented-out section that sets up an `epmt-admin` role. This is optional
 and only needed if you want to not use the main database admin account, and have
 a separate admin account for EPMT. If you decide to uncomment the `epmt-admin`
@@ -46,7 +46,7 @@ This account can do everything the admin account can do, except create/delete
 tables. It cannot apply database migrations either. You can use this account
 for all other EPMT tasks, such as ingestion, querying and deleting jobs,
 post-processing, etc. This account is named as `epmt-rw` in the
-`migrations/docker-entrypoint-initdb.d/init-user-db.sh` script.
+`src/epmt/epmt_migrations/docker-entrypoint-initdb.d/init-user-db.sh` script.
 
 2. A read-only user account:
 This account provides read-only access to the EPMT database, and as such
@@ -57,7 +57,7 @@ will see certain fields such as `proc_sums` (in the job model) empty as
 post-processing is required to populate such fields.
 
 This account is named `epmt-ro` in the
-`migrations/docker-entrypoint-initdb.d/init-user-db.sh` script.
+`src/epmt/epmt_migrations/docker-entrypoint-initdb.d/init-user-db.sh` script.
 
 It is recommended that you edit `settings.py` and set `db_params:url` to
 the DB URI for the R/O account. All other account credentials for R/W
@@ -66,7 +66,7 @@ when such privilege is needed.
 
 ## Configuring a docker postgres image with multiple user accounts
 
-1. Edit `migrations/docker-entrypoint-initdb.d/init-user-db.sh` to suit
+1. Edit `src/epmt/epmt_migrations/docker-entrypoint-initdb.d/init-user-db.sh` to suit
 your needs. You should only need to modify the passwords for `epmt-rw`
 and `epmt-ro`.
 
@@ -84,12 +84,12 @@ A sample docker invocation is:
 
 ```bash
 docker run --rm --name postgres \
-  -v $PWD/migrations/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d \
+  -v "$PWD/src/epmt/epmt_migrations/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d" \
   -v /path/to/data/dir:/var/lib/postgresql/data \
   -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=example -e POSTGRES_DB=EPMT \
   -p 5432:5432 \
   postgres:latest
-```bash
+```
 
 Here the admin user is `postgres` and has a password `example`.
 
@@ -97,13 +97,13 @@ To first apply migrations as the admin user, you would do:
 
 ```bash
 EPMT_DB_URL=postgresql://postgres:example@localhost:5432/EPMT epmt -v migrate
-```bash
+```
 
 Then you can submit a job using the R/W user as follows:
 
 ```bash
 EPMT_DB_URL=postgresql://epmt-rw:<password>@localhost:5432/EPMT epmt -v submit xyz.tgz
-```bash
+```
 
 Finally, an epmt command executed without `EPMT_DB_URL` will use the
 credentials in `settings.py` and default to the read-only user.

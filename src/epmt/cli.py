@@ -365,12 +365,12 @@ def main():
         '--drop',
         action='store_true',
         help="Drop all tables/data and recreate before submission")
-    OPTIMAL_CPUS = suggested_cpu_count_for_submit()
+    optimal_cpus = suggested_cpu_count_for_submit()
     submit_parser.add_argument(
         '-p', '--num-cpus',
-        type=int, nargs='?', default=1, const=OPTIMAL_CPUS,
+        type=int, nargs='?', default=1, const=optimal_cpus,
         help='Number of parallel processes to use for submission. If specified with no value, then the '
-        f'discovered value ({OPTIMAL_CPUS}) will be used.')
+        f'discovered value ({optimal_cpus}) will be used.')
 
     # DBSize PARSER
     dbsize_parser = subparser.add_parser(

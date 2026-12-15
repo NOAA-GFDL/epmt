@@ -1,18 +1,25 @@
-ARG epmt_version
-FROM rocky-8-epmt-build:${epmt_version}
+FROM condaforge/miniforge3:latest AS test-environment
+# Solve for the Rocky Linux 8 runtime, not the build stage's newer glibc.
+ENV CONDA_OVERRIDE_GLIBC=2.28
+COPY environment.yaml /tmp/environment.yaml
+RUN conda env create --yes --file /tmp/environment.yaml \
+    && conda install --yes --name epmt python=3.14 \
+    && conda clean --all --yes
 
-ARG epmt_python_full_release
-ARG papiex_release
-ARG settings=settings_sqlite_inmem_sqlalchemy.py
-COPY src/dist/${epmt_python_full_release} /tmp/
-COPY ${papiex_release} /tmp/
-RUN python3 -m pip install /tmp/${epmt_python_full_release} \
-    && SITE_PACKAGES=$(python3 -c "import site; print(site.getsitepackages()[0])") \
-    && tar zxf /tmp/${papiex_release} -C ${SITE_PACKAGES} \
-    && rm -f /tmp/${epmt_python_full_release} /tmp/${papiex_release}
-COPY preset_settings/${settings} /tmp/epmt-settings.py
-RUN SITE_PACKAGES=$(python3 -c "import site; print(site.getsitepackages()[0])") \
-    && cp /tmp/epmt-settings.py ${SITE_PACKAGES}/epmt/settings.py
-WORKDIR /tmp
+FROM docker.io/library/slurm-cluster:25.05.3
+
+RUN yum update -y \
+    && yum install -y findutils unzip bash tcsh nc curl make git gcc environment-modules \
+    && yum clean all \
+    && rm -rf /var/cache/yum
+
+COPY --from=test-environment /opt/conda /opt/conda
+ENV PATH="/opt/conda/envs/epmt/bin:/opt/conda/bin:${PATH}:/usr/local/libexec"
+ENV CONDA_PREFIX=/opt/conda/envs/epmt
+
+WORKDIR /opt/epmt
+COPY src ./src
+COPY pyproject.toml MANIFEST.in README.md LICENSE ./
+RUN python -m pip install --no-build-isolation .
 CMD ["epmt", "unittest"]
 

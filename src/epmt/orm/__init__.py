@@ -7,21 +7,86 @@ from logging import getLogger
 
 from os import environ
 import epmt.epmt_settings as settings
-from .op import *
+from ._config import orm_in_memory
+from .op import Operation
 
-if settings.orm == 'sqlalchemy':
-    #from .sqlalchemy.general import orm_create, orm_get, setup_db, db_session, orm_raw_sql, orm_dump_schema
-    #from .sqlalchemy.models import *
-    from .sqlalchemy import *
+from .sqlalchemy import (
+    Base,
+    CommonMeta,
+    Host,
+    Job,
+    MetaData,
+    Process,
+    Query,
+    ReferenceModel,
+    Session,
+    UnprocessedJob,
+    User,
+    alembic_dump_schema,
+    ancestor_descendant_associations_table,
+    chdir,
+    chdir_for_alembic_and_restore_cwd,
+    check_and_apply_migrations,
+    db_session,
+    db_setup_complete,
+    declarative_base,
+    desc,
+    engine,
+    engine_from_config,
+    general,
+    generate_schema_from_models,
+    get_db_schema_version,
+    get_mapper,
+    getcwd,
+    host_job_associations_table,
+    inspect,
+    make_url,
+    migrate_db,
+    models,
+    orm_add_to_collection,
+    orm_commit,
+    orm_create,
+    orm_delete,
+    orm_delete_jobs,
+    orm_delete_refmodels,
+    orm_dump_schema,
+    orm_findall,
+    orm_get,
+    orm_get_jobs,
+    orm_get_procs,
+    orm_get_refmodels,
+    orm_is_query,
+    orm_jobs_col,
+    orm_procs_col,
+    orm_raw_sql,
+    orm_sum_attribute,
+    orm_to_dict,
+    refmodel_job_associations_table,
+    scoped_session,
+    sessionmaker,
+    set_sql_debug,
+    setup_db,
+    sqla_sql,
+    sqlalchemy_db_url,
+    text,
+    thr_data,
+    threading,
+    wraps,
+)
+
+if settings.orm != 'sqlalchemy':
+    raise ValueError(f"Unsupported ORM {settings.orm!r}; expected 'sqlalchemy'")
 
 logger = getLogger(__name__)
 
 def orm_get_or_create(model, **kwargs):
+    """Look up a matching model instance or create one; this is not atomic."""
     # Note, this function is not ATOMIC- There is a potential for a race condition here. TODO
     return orm_get(model, **kwargs) or orm_create(model, **kwargs)
 
 
 def orm_db_provider():
+    """Identify the database provider from the configured connection."""
     if 'postgres' in settings.db_params.get('url', settings.db_params.get('provider')):
         return 'postgres'
     if 'sqlite' in settings.db_params.get('url', settings.db_params.get('provider')):
@@ -29,15 +94,13 @@ def orm_db_provider():
     return settings.db_params.get('provider', 'unknown')
 
 
-def orm_in_memory():
-    return 'memory' in settings.db_params.get('url', settings.db_params.get('provider'))
-
-
 def orm_drop_db():
+    """Drop the configured database schema through the ORM setup path."""
     return setup_db(settings, drop=True)
 
 
 def orm_sql(sql):
+    """Execute a raw SQL statement using the current backend."""
     return orm_raw_sql(sql)
 
 

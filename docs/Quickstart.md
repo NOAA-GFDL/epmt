@@ -67,8 +67,10 @@ For jobs submitted with `sbatch`, configure `TaskProlog` and `TaskEpilog` in
 
 ## Testing
 
-Tests can modify the configured database. Use an isolated environment with
-in-memory SQLite, not a production database.
+Tests can modify the configured database and shared temporary paths. Run the
+full suite in a disposable container with a test-only database, not on a shared
+host or against production data. See the
+[local testing safety notes](DEVELOPER.md#local-testing-safety).
 
 From a development checkout:
 

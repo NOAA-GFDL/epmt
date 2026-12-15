@@ -49,6 +49,7 @@ def tearDownModule():
 
 
 class OutliersAPI(unittest.TestCase):
+    """Exercise outlier detection and reference-model workflows with job fixtures."""
     # called ONCE before before first test in this class starts
     # @classmethod
     # def setUpClass(cls):
@@ -326,7 +327,7 @@ class OutliersAPI(unittest.TestCase):
         self.assertEqual(set(model_jobs),
                          set(['kern-6656-20190614-190245', 'kern-6656-20190614-191138', 'kern-6656-20190614-194024']))
         r = eq.create_refmodel(model_jobs, op_tags='*', methods = methods, fmt='orm')
-        self.assertEqual(set([j.jobid for j in r.jobs]), set(model_jobs))
+        self.assertEqual({j.jobid for j in r.jobs}, set(model_jobs))
         df, part = eod.detect_outlier_ops(jobs, methods = methods, trained_model = r.id)
         self.assertEqual(df.shape, (20, 3))
         outliers = df[df.outlier > 0]
@@ -335,7 +336,7 @@ class OutliersAPI(unittest.TestCase):
         self.assertEqual(set(outliers.jobid.values), {'kern-6656-20190614-192044-outlier'})
         # Available MCD scores vary with dependency versions. Check each >= 2.
         self.assertTrue(all(v >= 2 for v in outliers.outlier.values))
-        self.assertEqual(set([ dumps(x) for x in outliers.tags.values ]),
+        self.assertEqual({dumps(x) for x in outliers.tags.values},
                          {'{"op": "build", "op_instance": "4", "op_sequence": "4"}',
                           '{"op": "clean", "op_instance": "5", "op_sequence": "5"}',
                           '{"op": "configure", "op_instance": "3", "op_sequence": "3"}',
@@ -418,7 +419,7 @@ class OutliersAPI(unittest.TestCase):
                 methods = mvod_classifiers(), fmt='orm')
         self.assertEqual(r.op_tags,
                          [{'op': 'build'}, {'op': 'configure'}])
-        self.assertEqual(set([j.jobid for j in r.jobs]),
+        self.assertEqual({j.jobid for j in r.jobs},
                          {'kern-6656-20190614-190245', 'kern-6656-20190614-194024', 'kern-6656-20190614-191138'})
         self.assertEqual(set(r.computed.keys()),
                          {'{"op": "configure"}', '{"op": "build"}'})
@@ -768,23 +769,22 @@ class OutliersAPI(unittest.TestCase):
                           frozenset({('op', 'extract'), ('op_sequence', '2'), ('op_instance', '2')})})
 
     def test_feature_scatter_plot_no_static(self):
-        from tempfile import NamedTemporaryFile, gettempdir
-        plotfile = NamedTemporaryFile(prefix='output_', suffix='.png', dir=gettempdir())
-        plotfile = plotfile.name
+        """Report that static feature plots cannot be exported yet."""
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
         jobs = [
             'kern-6656-20190614-190245',
             'kern-6656-20190614-191138',
             'kern-6656-20190614-192044-outlier',
             'kern-6656-20190614-194024']
-        with capture() as (out, _err):
-            eod.feature_scatter_plot(jobs, outfile=plotfile)
+        with TemporaryDirectory() as directory:
+            with capture() as (out, _err):
+                eod.feature_scatter_plot(jobs, outfile=str(Path(directory) / 'output.png'))
         s = out.getvalue()
         self.assertIn('Plotly Cannot export static images, Feature coming soon', s)
 
     def test_feature_scatter_plot_names(self):
-        from tempfile import NamedTemporaryFile, gettempdir
-        plotfile = NamedTemporaryFile(prefix='output_', suffix='.png', dir=gettempdir())
-        plotfile = plotfile.name
+        """Label each trace in the feature plot with its job ID."""
         jobs = [
             'kern-6656-20190614-190245',
             'kern-6656-20190614-191138',
@@ -845,7 +845,7 @@ class OutliersAPI(unittest.TestCase):
                        {'modified_z_score': {'duration': [1.0287, 542680315.0, 14860060.0],
                                              'cpu_time': [1.3207, 449914707.0, 444671.0],
                                              'num_procs': [0.0, 10600.0, 0.0]}}))
-        self.assertEqual(set([j.jobid for j in r1.jobs]),
+        self.assertEqual({j.jobid for j in r1.jobs},
                          set(['kern-6656-20190614-194024', 'kern-6656-20190614-191138', 'kern-6656-20190614-190245']))
 
 

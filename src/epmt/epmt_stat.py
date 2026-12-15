@@ -194,9 +194,9 @@ def iqr(ys, params=()):
     # If this vector were to be fitted, we can compute artificial
     # values of Q1 and Q3 based on the equation (see NOTES in the
     # documentation)
-    fitted_Q1 = 3 * ys.max() / 8 + 5 * ys.min() / 8
-    fitted_Q3 = 5 * ys.max() / 8 + 3 * ys.min() / 8
-    return (outliers, 0, round(fitted_Q1, 4), round(fitted_Q3, 4))
+    fitted_q1 = 3 * ys.max() / 8 + 5 * ys.min() / 8
+    fitted_q3 = 5 * ys.max() / 8 + 3 * ys.min() / 8
+    return (outliers, 0, round(fitted_q1, 4), round(fitted_q3, 4))
 
 
 def modified_z_score(ys, params=()):
@@ -406,13 +406,12 @@ def mvod_scores(X=None, classifiers=None, warnopts='ignore'):
 
     logger.debug('using classifiers: %s', [get_classifier_name(c) for c in classifiers])
 
-    Y = None  # Y is only used to test predictor with random data
+    labels = None  # Labels are only used to test the predictor with random data.
     if X is None:
         n_pts = 100
         n_features = 16
         logger.warning('No input data for MVOD. Random data will be used with contamination %s', contamination)
         from pyod.utils.data import generate_data, get_outliers_inliers
-        from scipy import stats
         # generate random data with two features
         X = None
         # generate_data has a bug in that in some rare cases it produces
@@ -420,10 +419,10 @@ def mvod_scores(X=None, classifiers=None, warnopts='ignore'):
         # fitting. So we just make sure we generate valid data
         # pylint: disable=unsubscriptable-object
         while (X is None) or (X[-int(n_pts * contamination):-1].sum() == 0.0):
-            X, Y = generate_data(n_train=n_pts, train_only=True, n_features=n_features, contamination=contamination)
+            X, labels = generate_data(n_train=n_pts, train_only=True,
+                                      n_features=n_features, contamination=contamination)
         # store outliers and inliers in different numpy arrays
-        #_x_outliers, _x_inliers = get_outliers_inliers(X, Y) # orig line
-        _, _ = get_outliers_inliers(X, Y)
+        _, _ = get_outliers_inliers(X, labels)
 
 
     (npts, ndim) = X.shape
@@ -454,14 +453,15 @@ def mvod_scores(X=None, classifiers=None, warnopts='ignore'):
         scores[clf_name] = _clf_scores
         max_score_for_cf[clf_name] = _clf_scores.max()
 
-        if Y is not None:
+        if labels is not None:
+            from scipy import stats
+
             # prediction of a datapoint category outlier or inlier
             y_pred = clf.predict(X)
-            # print(Y)
             # print(y_pred)
 
             # no of errors in prediction
-            n_errors = (y_pred != Y).sum()
+            n_errors = (y_pred != labels).sum()
             print('No. of errors using ', clf_name, ': ', n_errors)
 
             # threshold value to consider a datapoint inlier or outlier
@@ -545,9 +545,9 @@ def mvod_scores_using_model(inp, model_inp, classifier, threshold=None):
         # pick the ith row
         row = inp[i]
         # append it to the model input
-        X = np.append(model_inp, [row], axis=0)
+        model_with_row = np.append(model_inp, [row], axis=0)
         # now run the mvod scoring
-        retval = mvod_scores(X, [classifier])
+        retval = mvod_scores(model_with_row, [classifier])
         if not retval:
             logger.warning('could not score using %s', c_name)
             return False
@@ -881,19 +881,19 @@ def get_modes(X, max_modes=10):
     from sklearn.preprocessing import MinMaxScaler
     from sklearn.metrics import silhouette_score
     scaler = MinMaxScaler()
-    X_scaled = scaler.fit_transform(X.reshape(-1, 1))
+    scaled_data = scaler.fit_transform(X.reshape(-1, 1))
     km_silhouette = []
     km_scores = []
     for i in range(1, max_modes):
-        km = KMeans(n_clusters=i, random_state=0).fit(X_scaled)
-        predictions = km.predict(X_scaled)
+        km = KMeans(n_clusters=i, random_state=0).fit(scaled_data)
+        predictions = km.predict(scaled_data)
 
-        logger.debug("Score for number of cluster(s) %s: %s", i, km.score(X_scaled))
-        km_scores.append(-km.score(X_scaled))
+        logger.debug("Score for number of cluster(s) %s: %s", i, km.score(scaled_data))
+        km_scores.append(-km.score(scaled_data))
 
         if i > 1:
             # silhouette method only works for n_clusters >= 2
-            silhouette = silhouette_score(X_scaled, predictions)
+            silhouette = silhouette_score(scaled_data, predictions)
             km_silhouette.append(silhouette)
             logger.debug("Silhouette score for number of cluster(s) %s: %s", i, silhouette)
 
@@ -917,8 +917,8 @@ def get_modes(X, max_modes=10):
                            modes_by_elbow_method, modes_by_silhouette_method)
             num_modes = 1
 
-    km = KMeans(n_clusters=num_modes, random_state=0).fit(X_scaled)
-    predictions = km.predict(X_scaled)
+    km = KMeans(n_clusters=num_modes, random_state=0).fit(scaled_data)
+    predictions = km.predict(scaled_data)
     modes = scaler.inverse_transform(km.cluster_centers_).reshape(num_modes,)
     return modes
 

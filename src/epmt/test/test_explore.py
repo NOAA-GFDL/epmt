@@ -33,6 +33,7 @@ def tearDownModule():
 
 
 class ExploreAPI(unittest.TestCase):
+    """Test data exploration and visualization against ingested jobs."""
     #     # called ONCE before before first test in this class starts
     #     @classmethod
     #     def setUpClass(cls):

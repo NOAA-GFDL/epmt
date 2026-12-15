@@ -1,7 +1,7 @@
 # Copilot Instructions for EPMT
 
 ## Project Overview
-EPMT (Experiment Performance Monitoring Tool) is a Python 3.9+ package for
+EPMT (Experiment Performance Monitoring Tool) supports Python 3.11 through 3.14 for
 tracking and analyzing HPC job performance data.  It supports SQLite
 (in-memory) and PostgreSQL backends via SQLAlchemy.
 
@@ -28,18 +28,19 @@ Both workflows use a matrix strategy with `db_backend: [sqlite, postgres]`
 to test against both backends:
 
 ### `build_and_test_epmt.yml`
-- Runs on `rockylinux:8` container with Python/SQLite built from source
+- Runs on `rockylinux:8` with Python 3.14 and papiex from `environment.yaml`
+- Installs EPMT from the checkout; does not build release tarballs
 - PostgreSQL provided via GitHub Actions `services:` block
 - The `Configure epmt to use PostgreSQL` step only runs for the postgres matrix entry
 
 ### `docker_build_test.yml`
-- Builds Docker images (slurm-cluster → epmt-build → test-release)
+- Builds Docker images (slurm-cluster → epmt-test with a Conda environment)
 - Postgres container started manually on `epmt-test-net` Docker network
 - SLURM daemons started inside the test container for integration tests
 
 ### Caching
-- Python/SQLite builds cached by version
-- Docker images cached by content hash of `requirements.txt.py3`
+- No Python/SQLite source builds or papiex bootstrap scripts
+- Docker test dependency layers cached by content hash of the Dockerfile and `environment.yaml`
 - Docker caches saved only on pushes to `main`, not PRs
 - `continue-on-error: true` steps mask real failures;
   check actual job logs for `##[error]` to determine pass/fail
@@ -65,7 +66,7 @@ When writing tests that work with both SQLite and PostgreSQL:
   Import it explicitly when tests need direct session operations.
 
 ### Docker Test Context
-In `docker_build_test`, tests run from `/usr/lib/python3.9/site-packages`
+In `docker_build_test`, tests run from the Conda environment's site-packages
 (not the source tree).  Paths that work in `build_and_test_epmt` (source
 tree at `src/epmt/`) may not resolve in Docker.  Use `epmt.__file__` or
 `get_install_root()` for package-relative paths.
@@ -78,14 +79,14 @@ Integration tests in `src/epmt/test/integration/` use `conftest.py` helpers:
 
 ### SLURM Tests
 SLURM integration tests require running daemons (slurmctld, slurmd, munged).
-The Docker release image has SLURM binaries but does NOT start daemons
+The Docker test image has SLURM binaries but does NOT start daemons
 automatically.  `_slurm_available()` checks via `sinfo -N --noheader`, not
 just `command -v`.
 
 ## Build Commands
 ```bash
-make python-dist                 # build sdist (requires papiex-dist)
-python3 -m pip install src/dist/epmt-*.tar.gz  # install
+make python-dist                 # offline sdist build; Python build tools must be installed
+python3 -m pip install dist/epmt-*.tar.gz  # install
 TZ=UTC pytest -x -vv src/epmt/test/test_query.py  # run a specific test
 pylint --rcfile pylintrc --fail-under 7.1 src/epmt  # lint
 ```

@@ -6,11 +6,11 @@ alembic for migrations.
 ## Requirements
 
 - SQLAlchemy ORM
-- Preferably a database such as Postgres that supports `ALTER`
-   SQLite works, but some migrations will give pain as SQLite
-   doesn't support `ALTER`.
-- Persistent database such as in file. We haven't tested
-   in-memory configurations.
+- A persistent PostgreSQL or file-backed SQLite database.
+  For SQLite operations not supported by `ALTER TABLE`, use Alembic's
+  `batch_alter_table` context manager, as in the example below.
+- An isolated test database for developing and validating migrations.
+  In-memory SQLite does not run the persistent migration chain.
 
 ## Initial DB setup
 
@@ -22,7 +22,7 @@ To achieve the automigration, we had to set `target_metadata` in
 
 ```bash
 alembic revision --autogenerate -m "baseline"
-```bash
+```
 
 This created `src/epmt/epmt_migrations/versions/392efb1132ae_baseline.py`.
 
@@ -56,9 +56,9 @@ def upgrade():
 def downgrade():
     with op.batch_alter_table('users', schema=None) as batch_op:
         batch_op.drop_column('is_admin')
-```bash
+```
 
-After the migration file has been update, we can run the migration.
+After the migration file has been updated, we can run the migration.
 
 ```bash
 $ alembic upgrade head
@@ -66,7 +66,7 @@ INFO  [alembic.runtime.migration] Using sqlite:///db.sqlite
 INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
 INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
 INFO  [alembic.runtime.migration] Running upgrade  -> b1cf8c168491, add admin column to users table
-```bash
+```
 
 You can verify the column has been added to the database:
 
@@ -84,17 +84,18 @@ CREATE TABLE "users" (
         CHECK (is_admin IN (0, 1)), 
         UNIQUE (id)
 );
-```bash
+```
 
 This only adds the column to the database. If you want to the column to be
 accessible in the object model, you WILL need to manually update the model
 definition in `src/epmt/orm/sqlalchemy/models.py`, and add something like:
 
-```bash
-class User(db.Model):
-    ...
-    is_admin = db.Column(db.Boolean, default=False)
-```bash
+```python
+from sqlalchemy import Boolean, Column
+
+# Add this column inside the existing User class:
+is_admin = Column(Boolean, default=False)
+```
 
 ### To remove a migration
 
@@ -106,7 +107,7 @@ INFO  [alembic.runtime.migration] Using sqlite:///db.sqlite
 INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
 INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
 INFO  [alembic.runtime.migration] Running downgrade b1cf8c168491 -> , add admin column to users table
-```bash
+```
 
 You can verify the column has been removed:
 
@@ -121,13 +122,13 @@ CREATE TABLE "users" (
         PRIMARY KEY (name), 
         UNIQUE (id)
 );
-```bash
+```
 
 To remove all migrations, do:
 
 ```bash
 alembic downgrade base
-```bash
+```
 
 ### References
 

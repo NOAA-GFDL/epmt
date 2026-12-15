@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 # register JSONB -> JSON for SQLite so in-memory tests can create tables
 @compiles(JSONB, "sqlite")
-def _compile_jsonb_sqlite(type_, compiler, **kw):
+def _compile_jsonb_sqlite(_type, _compiler, **_kw):
     return "JSON"
 
 from epmt import epmt_query as eq, epmt_settings as settings
@@ -37,11 +37,13 @@ _orig_db_params = settings.db_params.copy()
 
 
 def do_cleanup():
+    """Delete the jobs and models loaded by this module."""
     eq.delete_jobs(JOBS_LIST, force=True, remove_models=True)
 
 
 @timing
 def setUpModule():
+    """Load a completed job into an isolated SQLite database."""
     # reset engine so we get a fresh in-memory SQLite DB
     orm_general.engine = None
     orm_general.db_setup_complete = False
@@ -214,11 +216,11 @@ class TestRetireCommand(unittest.TestCase):
         """epmt_retire should run model retirement before job retirement."""
         call_order = []
 
-        def mock_retire_refmodels(*args, **kwargs):
+        def mock_retire_refmodels(*_args, **_kwargs):
             call_order.append('models')
             return 0
 
-        def mock_retire_jobs(*args, **kwargs):
+        def mock_retire_jobs(*_args, **_kwargs):
             call_order.append('jobs')
             return 0
 
@@ -234,11 +236,11 @@ class TestSignalHandler(unittest.TestCase):
     """Tests for signal handler signature fix (PR #193)."""
 
     def test_sig_handler_accepts_frame(self):
-        """sig_handler must accept both signo and frame parameters."""
+        """sig_handler must accept the signal number and a frame."""
         import inspect
         from epmt.epmt_job import post_process_job
         source = inspect.getsource(post_process_job)
-        self.assertIn('def sig_handler(signo, frame)', source)
+        self.assertRegex(source, r'def sig_handler\(signo, _?frame\)')
 
 
 if __name__ == '__main__':

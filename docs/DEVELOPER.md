@@ -29,7 +29,9 @@ For installation and quick-start instructions, see [README.md](./README.md).
   - [Cache Invalidation Gap vs. `make`](#cache-invalidation-gap-vs-make)
   - [Forcing a Rebuild](#forcing-a-rebuild)
   - [Weekly Pre-warming](#weekly-pre-warming)
+- [Local Testing Safety](#local-testing-safety)
 - [Troubleshooting](#troubleshooting)
+  - [Parallel Submission on Python 3.14](#parallel-submission-on-python-314)
   - [Virtual Environments:](#virtual-environments)
   - [Common Error Messages](#common-error-messages)
     - [`version GLIBC_x.xx not found`](#version-glibc_xxx-not-found)
@@ -59,23 +61,23 @@ $ cat src/epmt/epmt_default_settings.py
 
 ### Environment Variables
 
-The following variables replace, at run-time, the values in the `db_params` dictionary found in `settings.py`:
+Set `EPMT_DB_URL` before starting EPMT to override `db_params["url"]` in
+`settings.py`. Use a complete SQLAlchemy connection URL, for example:
 
-```text
-EPMT_DB_PROVIDER
-EPMT_DB_USER
-EPMT_DB_PASSWORD
-EPMT_DB_HOST
-EPMT_DB_DBNAME
-EPMT_DB_FILENAME
+```bash
+export EPMT_DB_URL="sqlite:///$(pwd)/epmt.sqlite"
 ```
+
+For account-specific PostgreSQL examples, see
+[multiple database users](https://epmt.readthedocs.io/en/latest/db-multiple-users.html).
+The legacy individual `EPMT_DB_*` fields do not construct a connection URL.
 
 ### Getting Current Configuration Information
 
 You can examine all current settings by passing the `--help` option:
 
 ```bash
-$ ./epmt --help
+$ epmt --help
 usage: epmt [-n] [-d] [-h] [-a] [--drop]
             [epmt_cmd] [epmt_cmd_args [epmt_cmd_args ...]]
 
@@ -90,24 +92,19 @@ optional arguments:
   -a, --auto     Do start/stop when running
   --drop         Drop all tables/data and recreate before importing
 
-settings.py (overridden by below env. vars):
-db_params               {'host': 'localhost', 'password': 'example', 'user': 'postgres', 'dbname': 'EPMT', 'provider': 'postgres'}
-debug                   False                                                   
-input_pattern           *-papiex-[0-9]*-[0-9]*.csv                              
-install_prefix          ../papiex-oss/papiex-oss-install/                       
-papiex_options          PERF_COUNT_SW_CPU_CLOCK                                 
-epmt_output_prefix      /tmp/epmt/                                              
-
-environment variables (overrides settings.py):
 ```
+
+The output also lists current settings, including `db_params` and the resolved
+`install_prefix`. For Conda installations, papiex is discovered in the active
+environment unless `EPMT_INSTALL_PREFIX` or an explicit setting overrides it.
 
 ## The Three Modes of `epmt`
 
 There are three modes to `epmt` usage; data collection, data submission, and data analysis. Each
 has different dependencies:
 
-- **Collection** requires Python 2.6 or higher, and compiled [`papiex`](https://github.com/noaa-gfdl/papiex)
-libraries for process tagging
+- **Collection** requires a supported Python (3.11 through 3.14) and native
+  [`papiex`](https://github.com/NOAA-GFDL/papiex) libraries, supplied by Conda-forge.
 - **Submission** requires Python packages for SQL and database interactions (`sqlalchemy`, `sqlite`, `postgres`)
 - **Analysis** can use independently launched Jupyter notebooks.
 
@@ -207,19 +204,18 @@ epilog, ***with the exception of the trailing submit statement.***
 
 ```bash
 $ SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
-$ srun -n1 \\
-    --task-prolog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh \\
-    --task-epilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
-$ sleep 1
+$ srun -n1 \
+    --task-prolog="${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh" \
+    --task-epilog="${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh" \
+    sleep 1
 ```
 
 For this job to work using `sbatch`, make the following modifications in
 `slurm.conf`, substituting the appropriate checkout path:
 
-```bash
-SLURM_TASK_SCRIPT_DIR=/path/to/epmt-checkout/utils/SLURM
-TaskProlog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_prolog_epmt.sh
-TaskEpilog=${SLURM_TASK_SCRIPT_DIR}/slurm_task_epilog_epmt.sh
+```text
+TaskProlog=/path/to/epmt-checkout/utils/SLURM/slurm_task_prolog_epmt.sh
+TaskEpilog=/path/to/epmt-checkout/utils/SLURM/slurm_task_epilog_epmt.sh
 ```
 
 If this fails, the `papiex` installation is likely either missing or
@@ -356,6 +352,8 @@ $ epmt submit
 EPMT's Python API can be used in independently launched Jupyter notebooks.
 EPMT does not launch notebook servers or kernels; see the
 [Jupyter documentation](https://docs.jupyter.org/en/latest/running.html) for launch instructions.
+The example notebooks require their sample datasets, and some cells delete jobs
+or models. Run them against a disposable database, not production data.
 If you are at GFDL, follow the
 [GFDL-specific Jupyter access instructions](https://www.gfdl.noaa.gov/access/)
 for workstation access and forwarding to PPAN.
@@ -406,9 +404,9 @@ job_pl_username         Foo.Bar
 ## Performance Metrics Data Dictionary
 
 `epmt` collects data both from the job runtime and the applications run in that
-environment. See the `src/epmt/models/` directory for fixed data stored related to each
+environment. See `src/epmt/orm/sqlalchemy/models.py` for fixed data stored related to each
 object. Metric data is stored differently; the data collector's data dictionary
-can be found in papiex-oss/README.md. At the time of this writing, it looked
+can be found in the [papiex repository](https://github.com/NOAA-GFDL/papiex). At the time of this writing, it looked
 like this:
 
 | Key                        | Scope    | Description                                             |
@@ -502,10 +500,10 @@ run.
 <!-- markdownlint-disable MD013 MD060 -->
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `docker_build_test.yml` | `push` to `main`, `pull_request` | Full build + test pipeline; restores cached artifacts before building |
-| `slurm_image_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Builds the `slurm-cluster` Docker image from source and saves it to cache |
-| `weekly_tarball_build.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Compiles `papiex` and saves it to cache |
-| `build_and_test_epmt.yml` | `push` to `main`, `pull_request` | Source-tree unit tests (no Docker) |
+| `docker_build_test.yml` | `push` to `main`, `pull_request` | Full tests in a Rocky Linux/SLURM image with a Conda environment |
+| `weekly_cache_builds.yml` | Weekly (Mon 06:00 UTC), `workflow_dispatch` | Builds and caches the SLURM image |
+| `build_and_test_epmt.yml` | `push` | Unit and integration tests in a Conda environment |
+| `pip_publish.yml` | Tag push | Builds Python-only distributions and publishes to PyPI using trusted publishing |
 <!-- markdownlint-enable MD013 MD060 -->
 
 ### Caches and Invalidation
@@ -518,10 +516,8 @@ build.
 <!-- markdownlint-disable MD013 MD033 MD060 -->
 | Cache | Cache key components | Invalidation trigger | Notes |
 |---|---|---|---|
-| `epmt-build` Docker image | `OS_TARGET` + `PYTHON_VERSION` +<br/>`SQLITE_VERSION` +<br/>`hashFiles(Dockerfile, requirements.txt.py3)` | Edit the Dockerfile or requirements file, or bump any version variable | Fully content-hash based — closest analogy to `make` |
-| `papiex` compiled tarball | `PAPIEX_VERSION` +<br/>`OS_TARGET` | Bump `PAPIEX_VERSION` in `docker_build_test.yml`,<br/>`weekly_tarball_build.yml`, and `Makefile` | Version-gated; relies on papiex using<br/>immutable release tags |
-| `test-release` Docker image | `OS_TARGET` + `PYTHON_VERSION` +<br/>`SQLITE_VERSION` +<br/>`hashFiles(Dockerfile, requirements.txt.py3)` +<br/>`github.sha` | Always rebuilds (by design) —<br/>`restore-keys` prefix reuses<br/>unchanged early layers via<br/>`--cache-from` | Image content changes<br/>every commit; layer reuse<br/>keeps it fast |
-| `slurm-cluster` Docker image | `IMAGE_TAG` +<br/>`SLURM_TAG` +<br/>`SLURM_CLUSTER_TAG` | Bump any of the three version<br/>variables in `docker_build_test.yml`<br/>and `slurm_image_build.yml` | Version-string based; upstream<br/>tag mutations without a version<br/>bump won't invalidate |
+| `epmt-test` Docker image | `hashFiles(Dockerfile, environment.yaml)` +<br/>`github.sha` | Always rebuilds; `restore-keys` reuses dependency layers via `--cache-from` | EPMT is installed from the checkout, not a release tarball |
+| `slurm-cluster` Docker image | `IMAGE_TAG` +<br/>`SLURM_TAG` +<br/>`SLURM_CLUSTER_TAG` | Bump any of the three version<br/>variables in `docker_build_test.yml`<br/>and `weekly_cache_builds.yml` | Version-string based; upstream<br/>tag mutations without a version<br/>bump won't invalidate |
 <!-- markdownlint-enable MD013 MD033 MD060 -->
 
 ### Cache Invalidation Gap vs. `make`
@@ -530,39 +526,66 @@ build.
 version numbers. The GitHub Actions caches above use version strings or content
 hashes instead, so:
 
-- `epmt-build` is fully `make`-like — changing the Dockerfile or
-  requirements file immediately produces a different hash and forces a rebuild.
-- `papiex` and `slurm-cluster` require a deliberate version bump in the
+- `epmt-test` changes its dependency-cache key when the Dockerfile or
+  `environment.yaml` changes.
+- `slurm-cluster` requires a deliberate version bump in the
   workflow env block to trigger a rebuild. Remote source changes without a
   version bump go undetected until the next weekly build.
 
 ### Forcing a Rebuild
 
-To force any individual cache to rebuild, bump the relevant version variable
-in the `env:` section of both the weekly workflow and `docker_build_test.yml`,
-and update the `Makefile` to match:
+To force the SLURM cache to rebuild, bump the relevant version variable
+in the `env:` section of both `weekly_cache_builds.yml` and
+`docker_build_test.yml`:
 
 ```yaml
-# docker_build_test.yml  (and weekly_tarball_build.yml)
+# docker_build_test.yml (and weekly_cache_builds.yml)
 env:
-  PAPIEX_VERSION: "2.3.16"          # bump to force papiex rebuild
   IMAGE_TAG: "25.05.4"              # bump to force slurm-cluster rebuild
 ```
 
-The `epmt-build` cache is invalidated automatically whenever
-`Dockerfiles/Dockerfile.rocky-8-epmt-build` or `requirements.txt.py3` is
-modified — no manual version bump is needed.
+Test jobs and `Dockerfiles/Dockerfile.rocky-8-epmt-test` use `environment.yaml`
+for dependencies, including papiex from Conda-forge, and test with Python 3.14.
+EPMT is installed separately from the checkout. Python and SQLite are not built
+from source, and there is no EPMT-specific papiex installer or native prefix.
+The Conda environment supplies the collector.
+
+Test workflows do not create release tarballs. `pip_publish.yml` remains the
+trusted PyPI publisher and builds Python-only sdist/wheel artifacts on tag pushes;
+papiex is not bundled.
 
 ### Weekly Pre-warming
 
-`slurm_image_build.yml` and `weekly_tarball_build.yml` run every Monday
-morning to pre-warm their respective caches before the working week begins.
+`weekly_cache_builds.yml` runs every Monday morning to pre-warm the SLURM image
+cache before the working week begins.
 `docker_build_test.yml` then restores those caches on pull request and push
 runs, skipping the expensive Docker compile steps. If the cache is missing (first
 run, eviction, or new key), `docker_build_test.yml` falls back to building the
 artifact inline so the pipeline never silently skips a required build step.
 
+## Local Testing Safety
+
+Run full collection/submission tests and legacy example workloads only in a
+disposable container with a test-only database. Some fixtures use shared `/tmp`
+paths or delete fixed job IDs, and legacy workload cleanup can affect unrelated
+processes. In-memory SQLite alone does not isolate those filesystem/process
+effects. The isolation work is tracked in
+[issue #287](https://github.com/NOAA-GFDL/epmt/issues/287).
+
+Checkout-only developer-command regressions can be run without native workloads:
+
+```bash
+python -m pytest -q tests/test_developer_tools.py
+```
+
 ## Troubleshooting
+
+### Parallel Submission on Python 3.14
+
+For PostgreSQL submission, use `epmt submit --num-cpus 1 ...` on Python 3.14.
+Parallel workers currently cannot be serialized by the default `forkserver`
+start method; the multiprocessing/database lifecycle fix is tracked in
+[issue #288](https://github.com/NOAA-GFDL/epmt/issues/288).
 
 ### Virtual Environments
 

@@ -17,7 +17,11 @@ from io import StringIO
 
 import pytz
 
-from epmt.orm import *
+from epmt.orm import (
+    Base, Host, Job, Process, Session, UnprocessedJob, User, db_session,
+    orm_add_to_collection, orm_commit, orm_create, orm_db_provider, orm_delete,
+    orm_findall, orm_get, orm_get_or_create, orm_raw_sql, orm_sum_attribute,
+)
 import epmt.epmt_settings as settings
 from epmt.epmtlib import tag_from_string, sum_dicts, timing, dotdict, get_first_key_match, check_fix_metadata, logfn
 
@@ -29,6 +33,7 @@ logger = getLogger(__name__)
 # Construct a number from the pattern
 
 def sort_key_func(s):
+    """Build a sort key from the numeric parts of a papiex CSV filename."""
     t = basename(s)
     # if this changes we must adjust this
     #    assert settings.input_pattern == "papiex-[0-9]*-[0-9]*.csv"
@@ -76,6 +81,7 @@ created_hosts = {}
 
 
 def lookup_or_create_host(hostname):
+    """Reuse a valid cached host, find it in the database, or create it."""
     host = created_hosts.get(hostname)
     if host:
         # sometimes we may have cached a host entry that's been invalidated
@@ -117,6 +123,7 @@ def lookup_or_create_host_safe(hostname):
 
 
 def lookup_or_create_user(username):
+    """Find or create the user record for a job owner."""
     user = orm_get_or_create(User, name=username)
     logger.debug('orm_get_or_create output for user is %s',user)
     # user = orm_get(User, username)
@@ -544,6 +551,7 @@ def _create_process_tree(pid_map):
 
 
 def is_process_tree_computed(j):
+    """Return whether the job metadata marks its process tree as computed."""
     return bool(j.info_dict.get('process_tree'))
 
 @db_session
@@ -602,8 +610,7 @@ def _is_job_post_processed_internal(job):
     """Internal version - caller must ensure session context."""
     if isinstance(job, str):
         job = Job[job]
-    info_dict = job.info_dict or {}
-    return info_dict.get('post_processed', 0) > 0
+    return job.is_post_processed
 
 @db_session
 @timing
@@ -631,7 +638,7 @@ def post_process_job( j,
 
     # we need to set up signal handlers so the user doesn't
     # abort the post-processing midway.
-    def sig_handler(signo, frame):
+    def sig_handler(signo, _frame):
         if hasattr(sig_handler, 'interrupted'):
             sys.exit(signo)
         sig_handler.interrupted = True
@@ -1080,6 +1087,7 @@ def populate_process_table_from_staging(j):
 
 @db_session
 def ETL_job_dict(raw_metadata, filedict, settings, tarfile=None):
+    """Validate metadata and ingest the job and its process files."""
     job_init_start_time = time.time()
     # Synthesize what we need
     # it's safe and fast to call the check_fix_metadata
@@ -1253,12 +1261,17 @@ def ETL_job_dict(raw_metadata, filedict, settings, tarfile=None):
         fileno = 0
         csv = datetime.now()
         fmt = '1'  # default csv format
+        csv_hdr_flo = None
         header_filename = f"{hostname}-papiex-header.tsv"
         if tarfile:
             logger.debug('checking if tarfile contains CSV v2 files')
             try:
                 csv_hdr_info = tarfile.getmember('./' + header_filename)
                 csv_hdr_flo = tarfile.extractfile(csv_hdr_info)
+                if csv_hdr_flo is None:
+                    msg = f'CSV v2 header is not a readable archive member: {header_filename}'
+                    logger.error(msg)
+                    return (False, msg, ())
                 fmt = '2'
             except KeyError:
                 # that means the header does not exist and we have CSV v1 format
@@ -1289,11 +1302,11 @@ def ETL_job_dict(raw_metadata, filedict, settings, tarfile=None):
         # the collated file
         # metric_names is a comma-separated string
         metric_names = ''
-        if fmt == '2':
+        if csv_hdr_flo is not None:
             from epmt.epmt_convert_csv import OUTPUT_CSV_FIELDS, OUTPUT_CSV_SEP
             # read the header file and get metric names
-            csv_headers = csv_hdr_flo.read()
-            csv_hdr_flo.close()
+            with csv_hdr_flo as header_file:
+                csv_headers = header_file.read()
             # csv headers might be a regular string or a byte stream
             # if it's the latter, then use map to convert it to a list
             # of strings, join and then split to get an array of headers.

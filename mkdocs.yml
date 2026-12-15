@@ -1,4 +1,12 @@
 site_name: Experiment Performance Management Tool (EPMT)
+docs_dir: docs
+hooks:
+  - mkdocs_hooks.py
+watch:
+  - README.md
+exclude_docs: |
+  /BUILDING.md
+
 theme:
   name: readthedocs
   navigation_depth: 2

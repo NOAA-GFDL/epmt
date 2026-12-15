@@ -18,6 +18,7 @@ Hostname is determined from csv file name
 '''
 
 from glob import glob
+from locale import getpreferredencoding
 from logging import getLogger
 from os import path, remove, makedirs
 from re import findall, search
@@ -32,7 +33,6 @@ class InvalidFileFormat(RuntimeError):
     '''
     wrapped RuntimeError representing an error regarding file format
     '''
-    pass
 
 
 def rename_bad_files(outfile, errdir, badfiles):
@@ -81,22 +81,22 @@ def parseFile(inputfile, masterHeader, masterHeaderFile, delim, commentDelim):
 
     Returns: tuple(comments list, masterHeader string, datas list)
     """
-    fileLines = []
+    file_lines = []
     comments = []
     datas = []
     line = ""
     data = ""
-    headerFound = False
-    headerDelimCount = 0
+    header_found = False
+    header_delim_count = 0
 
     try:
-        with open(inputfile) as fp:
-            fileLines += fp.read().splitlines()
+        with open(inputfile, encoding=getpreferredencoding(False)) as fp:
+            file_lines += fp.read().splitlines()
     except Exception as e:
         logger.error("Failed to read file %s: %s", inputfile, str(e))
         return (comments, masterHeader, masterHeaderFile, None)
 
-    for line in fileLines:
+    for line in file_lines:
         line = line.strip('\r\n')
         # line is blank
         if not line:
@@ -107,8 +107,8 @@ def parseFile(inputfile, masterHeader, masterHeaderFile, delim, commentDelim):
             comments.append(line)
             continue
         try:
-            _header, data, headerDelimCount, headerFound, masterHeader, masterHeaderFile = parseLine(
-                inputfile, line, masterHeader, masterHeaderFile, headerDelimCount, headerFound, delim)
+            _header, data, header_delim_count, header_found, masterHeader, masterHeaderFile = parseLine(
+                inputfile, line, masterHeader, masterHeaderFile, header_delim_count, header_found, delim)
             if data:
                 datas.append(data)
             logger.debug("File %s: data %s", inputfile, str(data))
@@ -126,8 +126,8 @@ def parseLine(infile, line, masterHeader, masterHeaderFile, headerDelimCount, he
       - we have no header: set it
       - header is known: line is data
     """
-    Delim = r"(?<!\\)" + delim
-    lineDelimCount = len(findall(Delim, line))
+    delimiter_pattern = r"(?<!\\)" + delim
+    line_delim_count = len(findall(delimiter_pattern, line))
     # we have no header: set it
     # Set Header, compare against Master
     if not headerFound: #headerFound is False:
@@ -138,7 +138,7 @@ def parseLine(infile, line, masterHeader, masterHeaderFile, headerDelimCount, he
         #     header += ",hostname"
         #     hostFlag = True
         headerFound = True
-        headerDelimCount = lineDelimCount
+        headerDelimCount = line_delim_count
         if not masterHeader:
             masterHeader = line
             masterHeaderFile = infile
@@ -146,16 +146,15 @@ def parseLine(infile, line, masterHeader, masterHeaderFile, headerDelimCount, he
             logger.info("Master header count: %d", headerDelimCount)
             logger.info("Master header set: %s", masterHeader)
             return (line, None, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
-        elif line != masterHeader:
+        if line != masterHeader:
             logger.error("Header mismatch: File %s does not match master file %s", infile, masterHeaderFile)
             logger.error("Header: %s", line)
             logger.error("Master: %s", masterHeader)
             raise InvalidFileFormat()
-        else:
-            return (None, None, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
+        return (None, None, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
     # header is known: line is data
     # match data against header
-    elif headerFound and line != "":
+    if headerFound and line != "":
         # if(hostFlag):
         #     fn = path.basename(infile).split("-papiex")
         #     if(len(fn) > 1):
@@ -164,16 +163,15 @@ def parseLine(infile, line, masterHeader, masterHeaderFile, headerDelimCount, he
         #     else:
         #         logger.warning("{} filename missing host before -papiex".format(str(fn[0])))
         #         raise ValueError("Invalid filename -- missing host")
-        if lineDelimCount == headerDelimCount:
+        if line_delim_count == headerDelimCount:
             return (None, line, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
-        else:
-            logger.error(
-                "File: %s, Header: %s delimiters, but this row has %s delimiters",
-                infile, str(headerDelimCount), str(lineDelimCount))
-            logger.error("Row: %s", line)
-            logger.error("Master File: %s", masterHeaderFile)
-            logger.error("Master header: %s", masterHeader)
-            raise InvalidFileFormat()
+        logger.error(
+            "File: %s, Header: %s delimiters, but this row has %s delimiters",
+            infile, str(headerDelimCount), str(line_delim_count))
+        logger.error("Row: %s", line)
+        logger.error("Master File: %s", masterHeaderFile)
+        logger.error("Master header: %s", masterHeader)
+        raise InvalidFileFormat()
 
 
 def writeCSV(outfile, comments, masterHeader, dataList):
@@ -201,7 +199,7 @@ def writeCSV(outfile, comments, masterHeader, dataList):
     try:
         logger.info("Writing file(%s)", outfile)
         # write comments
-        with open(outfile, 'w') as f:
+        with open(outfile, 'w', encoding=getpreferredencoding(False)) as f:
             for item in comments:
                 f.write(f"{item}\n")
         # write header
@@ -224,21 +222,21 @@ def verifyOut(fileList, outfile):
 
     Return: True if line count matches
     """
-    outputLines = file_len(outfile)
+    output_lines = file_len(outfile)
     lines = 0
     for file in fileList:
         lines += file_len(file)
-    headers2Remove = len(fileList)
-    result = lines - (headers2Remove - 1)
+    header_count = len(fileList)
+    result = lines - (header_count - 1)
     logger.debug("%s input files have %s lines", len(fileList), lines)
-    logger.debug("%s output file has %s lines", outfile, outputLines)
+    logger.debug("%s output file has %s lines", outfile, output_lines)
     logger.debug("%s output file expected %s lines", outfile, result)
-    if result != outputLines:
+    if result != output_lines:
         logger.error(
             "Output file %s smaller than expected, off by %s lines, expected %s",
-            outfile, result - outputLines, result)
+            outfile, result - output_lines, result)
         logger.error("Input files %s have %s lines", str(fileList), str(lines))
-        logger.error("Total header lines removed - 1 %s", str(headers2Remove))
+        logger.error("Total header lines removed - 1 %s", str(header_count))
         return False
 
     return True
@@ -249,7 +247,7 @@ def file_len(fname):
     Helper function that returns the number of file lines
     """
     ind = None
-    with open(fname) as f:
+    with open(fname, encoding=getpreferredencoding(False)) as f:
         for i, _ln in enumerate(f):
             ind = i
     return ind + 1
@@ -295,18 +293,17 @@ def csvjoiner(indir,
                  str(indir), outfile, delim, comment, keep_going, errdir)
 
     # Comments Outer
-    commentsList = []
+    comments_list = []
 
     # List of corrupted CSV files not joined
     badfiles = []
 
     # Header
-    masterHeader = ""
-    masterHeaderFile = ""
+    master_header = ""
+    master_header_file = ""
 
     # Data
-    dataList = []
-    commentDelim = comment
+    data_list = []
 
     # String (Directory) Mode ##################################
     if isinstance(indir, str):
@@ -314,34 +311,34 @@ def csvjoiner(indir,
             logger.error("%s does not exist or is not a directory", indir)
             return False, None, badfiles
         logger.info("Collate in directory %s", indir)
-        fileList = sorted(glob(indir + "/*.csv"))
-        logger.debug("Filelist:%s", fileList)
+        file_list = sorted(glob(indir + "/*.csv"))
+        logger.debug("Filelist:%s", file_list)
 
     # List Mode #########################################
     if isinstance(indir, list):
         logger.info("Collate list")
-        fileList = indir
-        if len(fileList) != len(set(fileList)):
+        file_list = indir
+        if len(file_list) != len(set(file_list)):
             logger.warning("Input has duplicates")
             if not keep_going:
                 return False, None, badfiles
 
-        fileList = sorted(list(set(fileList)))
-        for test in fileList:
+        file_list = sorted(list(set(file_list)))
+        for test in file_list:
             if not path.isfile(test):
                 logger.error("%s does not exist or is not a file", test)
                 return False, None, badfiles
 
-    if len(fileList) == 0:
+    if len(file_list) == 0:
         logger.warning("%s has no CSV files to concatenate", indir)
         return True, None, badfiles
 
-    if any(("collated" in FL for FL in fileList)):
+    if any("collated" in filename for filename in file_list):
         logger.error("Collated output file in input")
         return False, None, badfiles
 
     if outfile == "":
-        outfile = determine_output_filename(fileList[0])
+        outfile = determine_output_filename(file_list[0])
         if outfile == "":
             return False, None, badfiles
 
@@ -353,15 +350,15 @@ def csvjoiner(indir,
     # iterate each file building result
     badfiles = []
     badfiles_renamed = []
-    for f in fileList:
+    for f in file_list:
         logger.info("Collating file:%s", f)
-        comments, masterHeader, masterHeaderFile, data = parseFile(
-            f, masterHeader, masterHeaderFile, delim, commentDelim)
+        comments, master_header, master_header_file, data = parseFile(
+            f, master_header, master_header_file, delim, comment)
         if not data:
             badfiles.append(f)
         else:
-            commentsList += comments
-            dataList += data
+            comments_list += comments
+            data_list += data
 
     if badfiles:
         logger.debug("parseFile returned some bad files: %s", str(badfiles))
@@ -369,12 +366,11 @@ def csvjoiner(indir,
             return False, None, badfiles
         badfiles_renamed = rename_bad_files(outfile, errdir, badfiles)
 
-    if all( [ masterHeader,  masterHeaderFile , dataList ] ):
-        rv = writeCSV(outfile, commentsList, masterHeader, dataList)
-        if rv and verifyOut(list(set(fileList) - set(badfiles)), outfile):
+    if all( [ master_header, master_header_file, data_list ] ):
+        rv = writeCSV(outfile, comments_list, master_header, data_list)
+        if rv and verifyOut(list(set(file_list) - set(badfiles)), outfile):
             return True, outfile, badfiles_renamed
-        else:
-            return False, None, badfiles_renamed
+        return False, None, badfiles_renamed
 
-    logger.error("Missing dataList, masterHeader or masterHeaderFile: %s", str(fileList))
+    logger.error("Missing dataList, masterHeader or masterHeaderFile: %s", str(file_list))
     return False, None, badfiles_renamed

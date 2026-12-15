@@ -13,7 +13,7 @@ and then edit the copied over file
 from getpass import getuser
 from os import path
 
-from epmt.epmtlib import get_install_root
+from epmt._paths import get_install_root
 
 jobid_env_list = [
     "SLURM_JOB_ID",
@@ -41,6 +41,26 @@ profile = False
 input_pattern = "*-papiex*.[ct]sv"
 
 install_prefix = path.abspath(get_install_root() + "/../papiex-epmt-install/")
+
+
+def _resolve_install_prefix(user_prefix=None):
+    """Return the instrumentation prefix and the source of that choice."""
+    from importlib import import_module
+    from os import environ
+
+    if environ.get("EPMT_INSTALL_PREFIX"):
+        return environ["EPMT_INSTALL_PREFIX"], "environment override"
+    if user_prefix is not None:
+        return user_prefix, "settings.py override"
+    try:
+        papiex = import_module("papiex")
+    except ImportError:
+        papiex = None
+    if papiex is not None and callable(getattr(papiex, "lib_dir", None)):
+        return path.dirname(path.normpath(papiex.lib_dir())), "papiex package"
+    if environ.get("CONDA_PREFIX"):
+        return environ["CONDA_PREFIX"], "conda prefix"
+    return install_prefix, "legacy"
 
 # install_prefix = path.dirname(path.abspath(__file__)) + "/../papiex-oss/papiex-epmt-install/"
 # install_prefix = path.abspath(this_file_dir + "/../../papiex-epmt-install/")

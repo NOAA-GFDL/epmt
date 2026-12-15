@@ -26,33 +26,16 @@ jobs:
       matrix:
         db_backend: [sqlite, postgres]
     env:
-      # Override docker run options for non-interactive CI
-      # Papiex Makefile default is "--rm -it", but -it causes "not a TTY" error
-      # Keep --rm for cleanup, remove -it for non-interactive mode
-      DOCKER_RUN_OPTS: "--rm"
-      OS_TARGET: "rocky-8"
+      TEST_IMAGE: "rocky-8-epmt-test:${{ github.sha }}"
       # Values from giovtorres/slurm-docker-cluster .env file
       # docker build does not read .env files (only docker-compose does),
       # so we define these here and pass SLURM_TAG as --build-arg
       SLURM_TAG: "slurm-25-05-3-1"
       IMAGE_TAG: "25.05.3"
       SLURM_CLUSTER_TAG: "0.9.0"
-      # Build environment versions (must match Makefile)
-      PYTHON_VERSION: "3.14.11"
-      SQLITE_VERSION: "3490100"
-      SQLITE_YEAR: "2025"
-      # Tarball source identifiers — must match Makefile and weekly_tarball_build.yml
-      PAPIEX_VERSION: "2.3.16"
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Extract build variables
-        run: |
-          EPMT_VERSION=$(python3 -c "exec(open('src/epmt/epmtlib.py').read().split('def ')[0]); from packaging.version import Version; print(Version(__version__))")
-          echo "EPMT_VERSION=${EPMT_VERSION}" >> $GITHUB_ENV
-          echo "EPMT_PYTHON_FULL_RELEASE=epmt-${EPMT_VERSION}.tar.gz" >> $GITHUB_ENV
-          echo "EPMT_INSTALL_PATH=/opt/minimalmetrics" >> $GITHUB_ENV
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -76,7 +59,7 @@ jobs:
       - name: Build slurm-cluster base image
         if: steps.cache-slurm.outputs.cache-hit != 'true'
         run: |
-          # The rocky-8-epmt-test-release Dockerfile expects a slurm-cluster image.
+          # The rocky-8-epmt-test Dockerfile expects a slurm-cluster image.
           # Build it from giovtorres/slurm-docker-cluster (Rocky Linux 8 based).
           # Pass SLURM_TAG as --build-arg since docker build does not read .env files.
           set -e
@@ -96,158 +79,43 @@ jobs:
           fi
           echo "Image 'slurm-cluster:${IMAGE_TAG}' exists."
 
-      - name: Clean all
-        run: make --debug OS_TARGET=${OS_TARGET} clean-all
-
-      # ── papiex tarball: cached across runs ────────────────────────────────
-      # Cache key: version + OS target.  Update PAPIEX_VERSION (env + Makefile)
-      # to invalidate.  The weekly_tarball_build workflow pre-warms this cache
-      # every Monday; the build below is a fallback for cache misses.
-      # clean-all does not remove papiex-epmt-*.tgz, so a restored cache
-      # survives it.
-      - name: Check Cache for papiex tarball
-        id: cache-papiex
+      - name: Check cache for test image
         uses: actions/cache@v5
         with:
-          path: papiex-epmt-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}.tgz
-          key: papiex-${{ env.PAPIEX_VERSION }}-${{ env.OS_TARGET }}
-
-      - name: Build papiex-dist
-        if: steps.cache-papiex.outputs.cache-hit != 'true'
-        run: make --debug OS_TARGET=${OS_TARGET} DOCKER_RUN_OPTS="${DOCKER_RUN_OPTS}" papiex-dist
-
-      - name: Verify papiex tarball exists
-        run: |
-          TARBALL="papiex-epmt-${PAPIEX_VERSION}-${OS_TARGET}.tgz"
-          if [ ! -f "${TARBALL}" ]; then
-            echo "::error::Papiex tarball '${TARBALL}' not found."
-            exit 1
-          fi
-          echo "Papiex tarball '${TARBALL}' exists."
-
-      # ── epmt-build image: cached across runs ──
-      # This image contains the build environment (OS packages, sqlite, Python,
-      # pip deps) but NOT epmt code.  It only changes when the Dockerfile or
-      # requirements change, so we cache the full image via docker save/load.
-      - name: Check Cache for epmt-build image
-        id: cache-epmt-build
-        if: github.event_name != 'schedule'
-        uses: actions/cache@v5
-        with:
-          path: /tmp/epmt-build-image.tar
-          key: epmt-build-${{ env.OS_TARGET }}-py${{ env.PYTHON_VERSION }}-sqlite${{ env.SQLITE_VERSION }}-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-build', 'requirements.txt.py3') }}
-
-      - name: Load cached epmt-build image
-        if: steps.cache-epmt-build.outputs.cache-hit == 'true'
-        run: |
-          docker load -i /tmp/epmt-build-image.tar
-          # Re-tag if EPMT_VERSION changed (the image content is version-independent)
-          LOADED=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep 'epmt-build' | head -1)
-          if [ -n "$LOADED" ] && [ "$LOADED" != "${OS_TARGET}-epmt-build:${EPMT_VERSION}" ]; then
-            docker tag "$LOADED" "${OS_TARGET}-epmt-build:${EPMT_VERSION}"
-          fi
-
-      - name: Build epmt-build image
-        if: steps.cache-epmt-build.outputs.cache-hit != 'true'
-        run: |
-          docker build \
-            --build-arg BUILDKIT_INLINE_CACHE=1 \
-            -f Dockerfiles/Dockerfile.${OS_TARGET}-epmt-build \
-            -t ${OS_TARGET}-epmt-build:${EPMT_VERSION} \
-            --build-arg sqlite_version=${SQLITE_VERSION} \
-            --build-arg sqlite_year=${SQLITE_YEAR} \
-            --build-arg python_version=${PYTHON_VERSION} .
-
-      # this only runs for the main branch
-      - name: Save epmt-build image for caching
-        if: steps.cache-epmt-build.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
-        run: docker save ${OS_TARGET}-epmt-build:${EPMT_VERSION} -o /tmp/epmt-build-image.tar
-
-      - name: Verify epmt-build image exists
-        run: |
-          if ! docker image inspect ${OS_TARGET}-epmt-build:${EPMT_VERSION} > /dev/null 2>&1; then
-            echo "::error::Docker image '${OS_TARGET}-epmt-build:${EPMT_VERSION}' not found."
-            exit 1
-          fi
-
-      # Run the actual epmt build inside the (now cached) build image.
-      # This replaces the docker-run half of `make docker-dist`.
-      - name: Build epmt artifacts in container
-        run: |
-          docker run ${DOCKER_RUN_OPTS} --privileged \
-            --volume=$(pwd):$(pwd) -w $(pwd) \
-            ${OS_TARGET}-epmt-build:${EPMT_VERSION} \
-            make --debug OS_TARGET=${OS_TARGET} python-dist
-
-      # ── test-release image: layer-cached across runs via --cache-from ──
-      # This image changes every commit (new EPMT artifacts baked in), so we
-      # can't skip the build.  But the expensive early layers (yum, sqlite,
-      # Python, pip install) are identical across commits.  We cache the
-      # previous run's image and feed it to --cache-from so BuildKit reuses
-      # those layers instead of rebuilding them from scratch.
-      - name: Check Cache for test-release image
-        id: cache-test-release
-        if: github.event_name != 'schedule'
-        uses: actions/cache@v5
-        with:
-          path: /tmp/test-release-image.tar
-          key: test-release-${{ env.OS_TARGET }}-py${{ env.PYTHON_VERSION }}-sqlite${{ env.SQLITE_VERSION }}-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test-release', 'requirements.txt.py3') }}-${{ github.sha }}
+          path: /tmp/epmt-test-image.tar
+          key: epmt-test-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test', 'environment.yaml') }}-${{ github.sha }}
           restore-keys: |
-            test-release-${{ env.OS_TARGET }}-py${{ env.PYTHON_VERSION }}-sqlite${{ env.SQLITE_VERSION }}-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test-release', 'requirements.txt.py3') }}-
+            epmt-test-${{ hashFiles('Dockerfiles/Dockerfile.rocky-8-epmt-test', 'environment.yaml') }}-
 
-      - name: Load cached test-release image for layer reuse
+      - name: Load cached test image for layer reuse
         run: |
-          if [ -f /tmp/test-release-image.tar ]; then
-            docker load -i /tmp/test-release-image.tar || true
-            # Tag with a fixed name so --cache-from can reference it
-            # regardless of what version was in the previously cached image
-            LOADED=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep 'epmt-test-release' | head -1)
-            if [ -n "$LOADED" ]; then
-              docker tag "$LOADED" epmt-test-release-cache:latest
-              echo "Loaded cached image ${LOADED} as epmt-test-release-cache:latest"
-            fi
-          else
-            echo "No cached test-release image found, building from scratch"
+          if [ -f /tmp/epmt-test-image.tar ]; then
+            docker load -i /tmp/epmt-test-image.tar
           fi
 
-      - name: Build check-release image
+      - name: Build Conda test image
         run: |
           CACHE_FROM=""
-          if docker image inspect epmt-test-release-cache:latest > /dev/null 2>&1; then
-            CACHE_FROM="--cache-from epmt-test-release-cache:latest"
-            echo "Using cached layers from previous test-release image"
+          if docker image inspect epmt-test-cache:latest > /dev/null 2>&1; then
+            CACHE_FROM="--cache-from epmt-test-cache:latest"
           fi
           docker build \
             --build-arg BUILDKIT_INLINE_CACHE=1 \
             ${CACHE_FROM} \
-            -f Dockerfiles/Dockerfile.${OS_TARGET}-epmt-test-release \
-            -t ${OS_TARGET}-epmt-test-release:${EPMT_VERSION} \
-            --build-arg install_path=${EPMT_INSTALL_PATH} \
-            --build-arg epmt_python_full_release=${EPMT_PYTHON_FULL_RELEASE} \
-            --build-arg papiex_release=papiex-epmt-${PAPIEX_VERSION}-${OS_TARGET}.tgz \
-            --build-arg sqlite_version=${SQLITE_VERSION} \
-            --build-arg sqlite_year=${SQLITE_YEAR} \
-            --build-arg python_version=${PYTHON_VERSION} .
+            -f Dockerfiles/Dockerfile.rocky-8-epmt-test \
+            -t "${TEST_IMAGE}" .
 
       # this only runs for main
-      - name: Save test-release image for caching
+      - name: Save test image for caching
         if: github.ref == 'refs/heads/main'
-        run: docker save ${OS_TARGET}-epmt-test-release:${EPMT_VERSION} -o /tmp/test-release-image.tar
-
-      - name: Verify check-release image exists
         run: |
-          IMAGE="${OS_TARGET}-epmt-test-release:${EPMT_VERSION}"
-          echo "Checking for Docker image: ${IMAGE}"
-          if ! docker image inspect "${IMAGE}" > /dev/null 2>&1; then
-            echo "::error::Docker image '${IMAGE}' was not built. The build-check-release step likely failed silently."
-            exit 1
-          fi
-          echo "Image '${IMAGE}' exists."
+          docker tag "${TEST_IMAGE}" epmt-test-cache:latest
+          docker save epmt-test-cache:latest -o /tmp/epmt-test-image.tar
 
-      - name: Set up check-release test infrastructure
+      - name: Set up test infrastructure
         run: |
-          CONTAINER_NAME="${OS_TARGET}-epmt-${EPMT_VERSION}-test-release-${{ matrix.db_backend }}"
-          IMAGE_NAME="${OS_TARGET}-epmt-test-release:${EPMT_VERSION}"
+          CONTAINER_NAME="epmt-test-${{ matrix.db_backend }}"
+          IMAGE_NAME="${TEST_IMAGE}"
           echo "CONTAINER_NAME=${CONTAINER_NAME}" >> $GITHUB_ENV
 
           # Clean up any previous resources

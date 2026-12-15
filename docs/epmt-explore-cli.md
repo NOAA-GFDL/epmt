@@ -1,10 +1,12 @@
 # epmt explore CLI
 
-To reproduce this example, you will need the following test data:
+Use an isolated persistent database (see the [installation guide](INSTALL.md));
+the default in-memory database does not retain jobs between CLI invocations.
+From the repository root, load the example data:
 
 ```text
-epmt submit test/data/outliers_nb/*.tgz
-```text
+epmt submit src/epmt/test/data/outliers_nb/*.tgz
+```
 
 You run the CLI by typing `epmt explore` and passing it an
 experiment name:
@@ -112,7 +114,7 @@ duration by time segment:
     19340101      44092005094       
     19390101      23934831859       
     19440101      38736281301       
-```text
+```
 
 The output is self-explanatory. The outliers are marked with asterisks,
 the more the asterisks the greater the outlier. We use multimodal scoring
@@ -230,7 +232,7 @@ cpu_time by time segment:
     19340101      16479797891       
     19390101      15447854905       
     19440101      15803303653       
-```text
+```
 
 The `cpu_time` data suggests that the `18590101` took less cpu cycles. Yet it took longer
 to finish. One hypothesis that could explain the seeming contradiction is if the node(s)

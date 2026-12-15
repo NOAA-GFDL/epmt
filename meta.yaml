@@ -8,8 +8,7 @@ source:
 
 build:
   script:
-    # Install from the src/ subdirectory, where pyproject.toml lives.
-    - {{ PYTHON }} -m pip install src/ -vv
+    - {{ PYTHON }} -m pip install . -vv
   noarch: python
   number: 0
 
@@ -27,10 +26,10 @@ requirements:
     - python>=3.11,<3.15
     - sqlite>=3.49
     - conda-forge::alembic
-    - conda-forge::flask
     - conda-forge::kneed
     - conda-forge::numpy>=2,<3
     - conda-forge::pandas>=2.2.2,<3
+    - conda-forge::papiex==2.3.16
     - conda-forge::plotly
     - conda-forge::psycopg2
     - conda-forge::py-cpuinfo

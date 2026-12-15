@@ -16,7 +16,8 @@ from sqlalchemy.types import ARRAY
 # import json
 
 @compiles(ARRAY, "sqlite")
-def compile_array_sqlite(type_, compiler, **kw):
+def compile_array_sqlite(_type, _compiler, **_kw):
+    """Use a JSON column for arrays in SQLite schemas."""
     return "JSON"
 
 # class ArrayType(TypeDecorator):

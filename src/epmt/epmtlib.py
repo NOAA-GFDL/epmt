@@ -10,10 +10,9 @@ from functools import wraps
 from io import StringIO
 from json import dumps, loads
 from logging import getLogger, DEBUG, ERROR, INFO, WARNING, CRITICAL
-from os import environ, unlink, devnull, getuid
-from os.path import abspath, dirname
+from os import environ, unlink, getuid
 from pwd import getpwuid
-from subprocess import call
+from subprocess import DEVNULL, call
 from time import time
 
 logger = getLogger(__name__)
@@ -29,14 +28,17 @@ __version__ = ".".join([str(i) for i in _version]) + ".post"
 
 
 def version():
+    """Return the major, minor, and patch version numbers."""
     return _version
 
 
 def version_str(terse=False):
+    """Return the version string, prefixed with the project name by default."""
     return __version__ if terse else f"EPMT {__version__}"
 
 
 def get_username():
+    """Return the account name for the current process's user ID."""
     return getpwuid(getuid())[0]
 
 
@@ -85,20 +87,20 @@ def epmt_logging_init(intlvl=0, check=False, log_pid=False):
     # only log to file if stdout is not a tty
     from sys import stdout
     if not stdout.isatty():
-        logFormatter = logging.Formatter("[%(asctime)-19.19s, %(process)6d] %(levelname)-7.7s %(name)s:%(message)s")
-        fileHandler = logging.FileHandler(settings.logfile)
-        fileHandler.setFormatter(logFormatter)
-        fileHandler.setLevel(level)
+        log_formatter = logging.Formatter("[%(asctime)-19.19s, %(process)6d] %(levelname)-7.7s %(name)s:%(message)s")
+        file_handler = logging.FileHandler(settings.logfile)
+        file_handler.setFormatter(log_formatter)
+        file_handler.setLevel(level)
         epmt_logger.debug("epmt_logging_init(): not_a_tty: adding handler for settings.logfile=%s", settings.logfile)
-        epmt_logger.addHandler(fileHandler)
+        epmt_logger.addHandler(file_handler)
 
-    consoleHandler = logging.StreamHandler()
-    consoleFormatter = logging.Formatter(
+    console_handler = logging.StreamHandler()
+    console_formatter = logging.Formatter(
         ("[%(asctime)-19.19s, %(process)d] %(levelname)7.7s: %(name)s: %(message)s"
          if log_pid else
          "%(asctime)-19.19s %(levelname)7.7s: %(name)s: %(message)s"))
-    consoleHandler.setFormatter(consoleFormatter)
-    epmt_logger.addHandler(consoleHandler)
+    console_handler.setFormatter(console_formatter)
+    epmt_logger.addHandler(console_handler)
 
     # Alembic's logger lives outside the epmt hierarchy, so we still
     # need to set its level explicitly.
@@ -116,6 +118,7 @@ def epmt_logging_init(intlvl=0, check=False, log_pid=False):
 
 
 def init_settings(settings):
+    """Apply environment overrides and validate settings on first use."""
     if hasattr(init_settings, 'initialized'):
         return
     init_settings.initialized = True
@@ -233,12 +236,12 @@ def init_settings(settings):
 
 
 def run_shell_cmd(*cmd):
-    nf = open(devnull, 'w')
-    rc = call(cmd, stdout=nf, stderr=nf)
-    return rc
+    """Run a command without a shell, discard its output, and return its exit status."""
+    return call(cmd, stdout=DEVNULL, stderr=DEVNULL)
 
 
 def cmd_exists(cmd):
+    """Return whether the command is available on the executable search path."""
     if not cmd:
         return False
     from shutil import which
@@ -246,6 +249,7 @@ def cmd_exists(cmd):
 
 
 def safe_rm(f):
+    """Try to unlink a path and report whether it was removed."""
     if not f:
         return False
     try:
@@ -257,6 +261,7 @@ def safe_rm(f):
 
 
 def timing(f):
+    """Decorate a function to log elapsed time when it returns a truthy result."""
 
     @wraps(f)
     def wrap(*args, **kw):
@@ -379,6 +384,7 @@ def dict_in_list(d, L):
 
 
 def sum_chk_overflow(x, y):
+    """Add two values as floats if their sum exceeds the signed 32-bit limit in magnitude."""
     z = x + y
     if abs(z) > (2 ** 31 - 1):
         z = float(x) + float(y)
@@ -396,6 +402,7 @@ def sum_dicts(x, y):
 
 
 def sum_dicts_list(dicts, exclude=None):
+    """Sum values across dictionaries, omitting excluded keys."""
     if exclude is None:
         exclude = []
     all_keys = set()
@@ -496,21 +503,25 @@ def group_dicts_by_key(dicts, key='tags', exclude=None):
 
 
 def isString(s):
+    """Return whether the value is a string."""
     return isinstance(s, ("".__class__, "".__class__))
 
 
 def check_int(s):
+    """Check whether a nonempty string contains digits with an optional sign."""
     if s[0] in ('-', '+'):
         return s[1:].isdigit()
     return s.isdigit()
 
 
 def check_boolean(s):
+    """Recognize the strings 'true' and 'false', ignoring case."""
     return s.upper() in ('TRUE', 'FALSE')
 
 
 def check_none(s):
-    return s.upper() in ('NONE')
+    """Check for a substring of the legacy 'none' token, ignoring case."""
+    return s.upper() in 'NONE'
 
 
 def kwargify(list_of_str, strict=False):
@@ -518,7 +529,7 @@ def kwargify(list_of_str, strict=False):
     Checks on a few types
     strict doesn't let anything in other than x=y
     '''
-    myDict = {}
+    kwargs = {}
     jobs = []
     for s in list_of_str:
         if "=" not in s and not strict:
@@ -528,16 +539,16 @@ def kwargify(list_of_str, strict=False):
             if strict and (not a or not b):
                 continue
             if check_int(b):
-                myDict[a] = int(b)
+                kwargs[a] = int(b)
             elif check_boolean(b):
-                myDict[a] = bool(b)
+                kwargs[a] = bool(b)
             elif check_none(b):
-                myDict[a] = None
+                kwargs[a] = None
             else:  # string
-                myDict[a] = b
-    if myDict.get('jobs') is None and jobs and not strict:
-        myDict['jobs'] = jobs
-    return myDict
+                kwargs[a] = b
+    if kwargs.get('jobs') is None and jobs and not strict:
+        kwargs['jobs'] = jobs
+    return kwargs
 
 
 def conv_dict_byte2str(bytes_dict):
@@ -577,6 +588,7 @@ def str_dict(d):
 
 
 def stringify_dicts(dicts):
+    """Serialize each dictionary to a JSON string with sorted keys."""
     return [str_dict(d) for d in dicts]
 
 
@@ -636,12 +648,14 @@ def dict_filter(kvdict, blacklisted_keys, remove_underscores=True):
 
 
 def merge_dicts(x, y):
+    """Merge two dictionaries, letting values from the second take precedence."""
     z = x.copy()   # start with x's keys and values
     z.update(y)    # modifies z with y's keys and values & returns None
     return z
 
 
 def compare_dicts(d1, d2):
+    """Return the added, removed, modified, and unchanged keys from two dictionaries."""
     d1_keys = set(d1.keys())
     d2_keys = set(d2.keys())
     intersect_keys = d1_keys.intersection(d2_keys)
@@ -653,6 +667,7 @@ def compare_dicts(d1, d2):
 
 
 def get_batch_envvar(var, where):
+    """Look up a job environment value, translating SLURM job name and user keys."""
     key2slurm = {
         "JOB_NAME": "SLURM_JOB_NAME",
         "JOB_USER": "SLURM_JOB_USER"
@@ -670,6 +685,7 @@ def get_batch_envvar(var, where):
 
 
 def get_metadata_env_changes(metadata):
+    """Return changed environment values and the start/stop comparison groups."""
     start_env = metadata['job_pl_env']
     stop_env = metadata['job_el_env']
     (added, removed, modified, same) = compare_dicts(stop_env, start_env)
@@ -766,14 +782,13 @@ def check_pid(pid):
         if err.errno == ESRCH:
             # ESRCH == No such process
             return (False, f'No such process (PID: {pid})')
-        elif err.errno == EPERM:
+        if err.errno == EPERM:
             # EPERM clearly means there's a process but we cannot
             # send a signal to it
             return (True, 'Not authorized to send signals to it (EPERM)')
-        else:
-            # According to "man 2 kill" possible error values are
-            # (EINVAL, EPERM, ESRCH)
-            return (True, str(err.errno))
+        # According to "man 2 kill" possible error values are
+        # (EINVAL, EPERM, ESRCH)
+        return (True, str(err.errno))
     return (True, '')
 
 
@@ -840,6 +855,7 @@ def ranges(i):
 
 
 def atoi(text):
+    """Convert digit-only segments to integers for natural sorting."""
     return int(text) if text.isdigit() else text
 
 
@@ -877,8 +893,8 @@ def encode2ints(v):
         '''
         if not isinstance(s, str):
             s = dumps(s, sort_keys=True)
-        mBytes = s.encode("utf-8")
-        return int.from_bytes(mBytes, byteorder="little")
+        encoded = s.encode("utf-8")
+        return int.from_bytes(encoded, byteorder="little")
     return [encode_to_int(s) for s in v]
 
 
@@ -894,8 +910,8 @@ def decode2strings(v):
         been encoded using encode_string_to_int
         '''
         n = int(n)  # in case n is an int64
-        mBytes = n.to_bytes(((n.bit_length() + 7) // 8), byteorder="little")
-        return mBytes.decode("utf-8")
+        encoded = n.to_bytes(((n.bit_length() + 7) // 8), byteorder="little")
+        return encoded.decode("utf-8")
     return [decode_string_from_int(n) for n in v]
 
 
@@ -1018,15 +1034,15 @@ def docs_trim(docstring):
     # and split into a list of lines:
     lines = docstring.expandtabs().splitlines()
     # Determine minimum indentation (first line doesn't count):
-    LARGE_NUMBER = 10000  # just a large number
-    indent = LARGE_NUMBER
+    max_indent = 10000
+    indent = max_indent
     for line in lines[1:]:
         stripped = line.lstrip()
         if stripped:
             indent = min(indent, len(line) - len(stripped))
     # Remove indentation (first line is special):
     trimmed = [lines[0].strip()]
-    if indent < LARGE_NUMBER:
+    if indent < max_indent:
         for line in lines[1:]:
             trimmed.append(line[indent:].rstrip())
     # Strip off trailing and leading blank lines:
@@ -1123,8 +1139,11 @@ def docs_module_index(mod, fmt=None):
 
 
 def get_install_root():
-    '''Return the directory containing the installed epmt package.'''
-    return dirname(abspath(__file__))
+    """Return the directory containing the installed epmt package."""
+    # Setuptools loads this module to read __version__ before epmt is importable.
+    from epmt._paths import get_install_root as _get_install_root
+
+    return _get_install_root()
 
 
 def logfn(func):
@@ -1156,7 +1175,7 @@ def csv_probe_format(f):
 
     Parameters
     ----------
-            f : file handle or string
+            f : binary file handle or path string
                 If `f` is a file handle, it must be positioned at
                 the beginning of the file
 
@@ -1175,26 +1194,22 @@ def csv_probe_format(f):
     separated file. If the file does not have either
     of the above formats, we will raise an exception
     '''
-    # handle the case where somebody gave us a file name
-    close_file = False
-
     if isinstance(f, str):
-        close_file = True
-        f = open(f)
-    # read the first few characters and check for the delimiter
-    s = "".join([chr(x) for x in f.read(1024)])
-    if close_file:
-        f.close()
+        with open(f, 'rb') as stream:
+            sample = stream.read(1024)
     else:
+        sample = f.read(1024)
         f.seek(0)  # restore file position to beginning of file
+    s = sample.decode('latin-1')
     if '\t' in s:
         # the second element is a list of CSV column names
         return ('2', s.split('\n')[0].split('\t'))
-    elif ',' in s:
+    if ',' in s:
         # the second element is a list of CSV column names
         return ('1', s.split('\n')[0].split(','))
     # if we reached here, then we don't understand the CSV format
-    raise ValueError(f"CSV file -- {f.name} -- has an unknown file format. Is it corrupted?")
+    filename = f if isinstance(f, str) else getattr(f, 'name', '<stream>')
+    raise ValueError(f"CSV file -- {filename} -- has an unknown file format. Is it corrupted?")
 
 
 def set_signal_handlers(signals=None, handler=None):

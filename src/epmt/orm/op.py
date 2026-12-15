@@ -20,8 +20,8 @@ class Operation(dict):
     # op_duration_method is one of "sum", "sum-minus-overlap", "finish-minus-start"
     def __init__(self, jobs, tags, exact_tag_only=False, op_duration_method="sum"):
 
-        from . import orm_jobs_col  # rocky-8 change
         from epmt.epmtlib import tag_from_string, tags_list
+        from .sqlalchemy._job_selection import orm_jobs_col
 
         if op_duration_method not in ("sum", "sum-minus-overlap", "finish-minus-start"):
             raise ValueError('op_duration_method must be one of ("sum", "sum-minus-overlap", "finish-minus-start")')
@@ -45,25 +45,30 @@ class Operation(dict):
 
 
     def contiguous(self):
+        """Return whether the operation occupies a single interval."""
         return len(self.intervals) == 1
 
     def num_runs(self):
+        """Return the number of disjoint intervals in the operation."""
         return len(self.intervals)
 
     @property
     def start(self):
+        """Return the earliest start time among the operation's processes."""
         if self._start is None:
             self._start = min(p.start for p in self.processes)
         return self._start
 
     @property
     def finish(self):
+        """Return the latest end time among the operation's processes."""
         if self._finish is None:
-            self._finish = max([p.end for p in self.processes])
+            self._finish = max(p.end for p in self.processes)
         return self._finish
 
     @property
     def processes(self):
+        """Return the ORM query for processes that match this operation."""
         if self._processes is None:
             from epmt.epmt_query import get_procs
             logger.debug('computing op processes..')
@@ -87,11 +92,12 @@ class Operation(dict):
             _intervals = [[p.start, p.end] for p in self.processes]
             logger.debug('merging operation intervals..')
             _mi = merge_intervals(_intervals)
-            self._intervals = tuple([tuple(i) for i in _mi])
+            self._intervals = tuple(tuple(i) for i in _mi)
         return self._intervals
 
     @property
     def duration(self):
+        """Return the operation's duration in microseconds under the selected method."""
         if self._duration is None:
             if self.op_duration_method == "sum":
                 from datetime import timedelta
@@ -101,8 +107,8 @@ class Operation(dict):
                 self._duration = round(self._duration.total_seconds() * 1e6, 1)
             elif self.op_duration_method == "sum-minus-overlap":
                 # self.intervals is a sorted list of tuples
-                self._duration = round(sum([(interval[-1] - interval[0]).total_seconds()
-                                       for interval in self.intervals]) * 1e6, 1)
+                self._duration = round(sum((interval[-1] - interval[0]).total_seconds()
+                                           for interval in self.intervals) * 1e6, 1)
             elif self.op_duration_method == "finish-minus-start":
                 self._duration = round((self.finish - self.start).total_seconds() * 1e6, 1)
             else:
@@ -111,6 +117,7 @@ class Operation(dict):
 
     @property
     def proc_sums(self):
+        """Aggregate process metrics, using the operation's duration."""
         if self._proc_sums is None:
             from epmt.epmt_query import get_op_metrics
             from epmt.epmtlib import sum_dicts_list
@@ -131,6 +138,7 @@ class Operation(dict):
         return self._proc_sums
 
     def to_dict(self, full=False):
+        """Serialize the operation, including intervals and processes if requested."""
         d = dict(self)
         d['jobs'] = [j.jobid for j in self.jobs]
         d['duration'] = self.duration

@@ -271,7 +271,7 @@ def daemon_loop(context, maxiters=0, post_process=True, analyze=True, retire=Fal
 
         # max delay in seconds; we will subtract from this processing time
         # should be in settings instead!
-        MAX_DELAY = 60
+        max_delay = 60
 
         # Locals
         tot_pp_jobs = 0
@@ -345,7 +345,7 @@ def daemon_loop(context, maxiters=0, post_process=True, analyze=True, retire=Fal
 
             iters += 1
             _loop_time = time() - _t1
-            delay = MAX_DELAY - _loop_time
+            delay = max_delay - _loop_time
             if 0 < maxiters <= iters:
                 logger.debug('ending daemon loop, as requested %d iterations completed', maxiters)
                 break
@@ -357,7 +357,8 @@ def daemon_loop(context, maxiters=0, post_process=True, analyze=True, retire=Fal
         return False
 
 
-def signal_handler(signum, frame):
+def signal_handler(signum, _frame):
+    """Request shutdown on the first signal and exit on a subsequent signal."""
     global sig_count
     if sig_count > 0:
         logger.warning('Received multiple signals to terminate. Terminating now!')
