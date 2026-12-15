@@ -10,6 +10,7 @@ import tarfile
 import tempfile
 import unittest
 from locale import getpreferredencoding
+from pathlib import Path
 
 from epmt.epmtlib import get_install_root
 install_root = get_install_root()
@@ -80,6 +81,19 @@ class TestConvCsvForDbcopy(unittest.TestCase):
         # The converted file will differ from the original
         new_size = os.path.getsize(self.work_csv)
         self.assertNotEqual(original_size, new_size)
+
+    def test_conv_csv_rejects_input_without_data_rows(self):
+        """Return failure without creating output or overwriting input."""
+        from epmt.epmt_convert_csv import conv_csv_for_dbcopy
+        source = Path(self.work_csv)
+        output = source.with_suffix('.tsv')
+        for contents in ('', 'pid,numtids\n'):
+            with self.subTest(contents=contents):
+                source.write_text(contents, encoding='utf-8')
+                self.assertFalse(conv_csv_for_dbcopy(str(source), str(output)))
+                self.assertFalse(output.exists())
+                self.assertFalse(conv_csv_for_dbcopy(str(source)))
+                self.assertEqual(source.read_text(encoding='utf-8'), contents)
 
 
 class TestConvertCsvInTar(unittest.TestCase):
