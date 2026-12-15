@@ -186,8 +186,7 @@ def orm_get(model, pk=None, **kwargs):
     #return Session.query(model).get(pk) if (pk is not None) else Session.query(model).filter_by(**kwargs).one_or_none()
     if pk is not None:
         return Session.get(model, pk)
-    else:
-        return Session.query(model).filter_by(**kwargs).one_or_none()
+    return Session.query(model).filter_by(**kwargs).one_or_none()
 
 
 # def orm_get_or_create(model, **kwargs):
@@ -200,6 +199,7 @@ def orm_get(model, pk=None, **kwargs):
 
 
 def orm_findall(model, **kwargs):
+    """Return a query for all rows matching the supplied field values."""
     return Session.query(model).filter_by(**kwargs)
 
 
@@ -290,23 +290,26 @@ def orm_delete_refmodels(ref_ids):
 
 
 def orm_commit():
+    """Commit the active ORM session."""
     return Session.commit()
 
 
 def orm_add_to_collection(collection, item):
+    """Append one item or the contents of a list to a collection."""
     if isinstance(item, list):
         for o in item:
             collection.append(o)
         return collection
-    else:
-        return collection.append(item)
+    return collection.append(item)
 
 
 def orm_sum_attribute(collection, attribute):
-    return sum( [getattr(c, attribute) for c in collection] )
+    """Sum the values of an attribute across the collection."""
+    return sum(getattr(c, attribute) for c in collection)
 
 
 def orm_is_query(obj):
+    """Return whether the object is a SQLAlchemy ORM query."""
     return isinstance(obj, Query)
 
 

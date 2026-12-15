@@ -352,7 +352,7 @@ class QueryAPI(unittest.TestCase):
                 lambda p: p.pid == 26860),
             fmt='orm').first()
         self.assertEqual(p.parent.pid, 26859)
-        self.assertEqual(set([proc.pid for proc in p.ancestors]), set([6098, 26859]))
+        self.assertEqual({proc.pid for proc in p.ancestors}, {6098, 26859})
 
     @db_session
     def test_job_convert(self):
@@ -369,7 +369,7 @@ class QueryAPI(unittest.TestCase):
             j2 = orm_get(Job, '685003')
             self.assertEqual(set(eq.conv_jobs(jobs, fmt='orm')[:]), set([j1, j2]))
             self.assertEqual(set(eq.conv_jobs(jobs, fmt='pandas')['jobid'].values), set(['685000', '685003']))
-            self.assertEqual(set([j['jobid'] for j in eq.conv_jobs(jobs, fmt='dict')]), set(['685000', '685003']))
+            self.assertEqual({j['jobid'] for j in eq.conv_jobs(jobs, fmt='dict')}, {'685000', '685003'})
 
         ref = eq.get_jobs(JOBS_LIST, fmt='terse')
         for inp_fmt in ['terse', 'orm', 'pandas', 'dict']:
@@ -739,7 +739,7 @@ class QueryAPI(unittest.TestCase):
         with self.assertRaises(ValueError):
             eq.op_roots([], 'op_sequence:4', fmt='orm')
         op_root_procs = eq.op_roots(['685000', '685003'], 'op_sequence:4', fmt='orm')
-        self.assertEqual(set([p.pid for p in op_root_procs]), set([11023, 11185, 11187, 32160, 32328, 32330]))
+        self.assertEqual({p.pid for p in op_root_procs}, {11023, 11185, 11187, 32160, 32328, 32330})
         # op_root_procs = eq.op_roots(['685000', '685003', '685016'], 'op_sequence:1', fmt='orm')
         # l = eq.select((p.job.jobid, p.pid) for p in op_root_procs)[:]
         # self.assertEqual(l,
@@ -787,7 +787,7 @@ class QueryAPI(unittest.TestCase):
         self.assertEqual(r1.id, r['id'])
         self.assertEqual(r1.tags, {'model_name': model_name})
         self.assertFalse(r1.op_tags)
-        self.assertEqual(set([j.jobid for j in r1.jobs]), set(jobs))
+        self.assertEqual({j.jobid for j in r1.jobs}, set(jobs))
 
         # model metrics: get/set
         all_metrics = eq.refmodel_get_metrics(r1.id, False)

@@ -272,8 +272,8 @@ def exp_explore(exp_name, metric='duration', op=np.sum, limit=10):
     metric_sums = [np.sum(od[t]['metrics']) for t in time_segments]
     outlier_scores = es.outliers_uv(metric_sums)
     print(f'{metric} by time segment:')
-    for idx in range(len(time_segments)):
-        print(f"{time_segments[idx]:>12} {int(metric_sums[idx]):16d} {'**' * int(outlier_scores[idx]):>6}")
+    for idx, segment in enumerate(time_segments):
+        print(f"{segment:>12} {int(metric_sums[idx]):16d} {'**' * int(outlier_scores[idx]):>6}")
     return True
 
 

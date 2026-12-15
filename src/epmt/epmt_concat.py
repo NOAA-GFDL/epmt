@@ -32,7 +32,6 @@ class InvalidFileFormat(RuntimeError):
     '''
     wrapped RuntimeError representing an error regarding file format
     '''
-    pass
 
 
 def rename_bad_files(outfile, errdir, badfiles):
@@ -146,13 +145,12 @@ def parseLine(infile, line, masterHeader, masterHeaderFile, headerDelimCount, he
             logger.info("Master header count: %d", headerDelimCount)
             logger.info("Master header set: %s", masterHeader)
             return (line, None, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
-        elif line != masterHeader:
+        if line != masterHeader:
             logger.error("Header mismatch: File %s does not match master file %s", infile, masterHeaderFile)
             logger.error("Header: %s", line)
             logger.error("Master: %s", masterHeader)
             raise InvalidFileFormat()
-        else:
-            return (None, None, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
+        return (None, None, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
     # header is known: line is data
     # match data against header
     elif headerFound and line != "":
@@ -166,14 +164,13 @@ def parseLine(infile, line, masterHeader, masterHeaderFile, headerDelimCount, he
         #         raise ValueError("Invalid filename -- missing host")
         if lineDelimCount == headerDelimCount:
             return (None, line, headerDelimCount, headerFound, masterHeader, masterHeaderFile)
-        else:
-            logger.error(
-                "File: %s, Header: %s delimiters, but this row has %s delimiters",
-                infile, str(headerDelimCount), str(lineDelimCount))
-            logger.error("Row: %s", line)
-            logger.error("Master File: %s", masterHeaderFile)
-            logger.error("Master header: %s", masterHeader)
-            raise InvalidFileFormat()
+        logger.error(
+            "File: %s, Header: %s delimiters, but this row has %s delimiters",
+            infile, str(headerDelimCount), str(lineDelimCount))
+        logger.error("Row: %s", line)
+        logger.error("Master File: %s", masterHeaderFile)
+        logger.error("Master header: %s", masterHeader)
+        raise InvalidFileFormat()
 
 
 def writeCSV(outfile, comments, masterHeader, dataList):
@@ -373,8 +370,7 @@ def csvjoiner(indir,
         rv = writeCSV(outfile, commentsList, masterHeader, dataList)
         if rv and verifyOut(list(set(fileList) - set(badfiles)), outfile):
             return True, outfile, badfiles_renamed
-        else:
-            return False, None, badfiles_renamed
+        return False, None, badfiles_renamed
 
     logger.error("Missing dataList, masterHeader or masterHeaderFile: %s", str(fileList))
     return False, None, badfiles_renamed

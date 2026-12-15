@@ -2592,8 +2592,8 @@ def analyze_comparable_jobs(jobids, check_comparable=True, keys=('exp_name', 'ex
     for j in jobids:
         set_job_analyses(j, analyses, replace=True)
     msg = f'analyzed {len(jobids)} jobs'
-    for k in analyses:
-        msg += f'{len(analyses[k])} runs of {k}; '
+    for analysis, runs in analyses.items():
+        msg += f'{len(runs)} runs of {analysis}; '
     logger.info(msg)
     return num_analyses_runs
 
@@ -2773,20 +2773,12 @@ matching_keys : list of strings, optional
     # logger.info('doing a comparable_job_partitions on {0} jobs'.format(jobs.count()))
     for j in jobs:
         tag = j.tags
-        search_tuple = tuple([tag.get(k, '') for k in matching_keys])
+        search_tuple = tuple(tag.get(k, '') for k in matching_keys)
         if search_tuple in d:
             d[search_tuple].append(j.jobid)
         else:
             d[search_tuple] = [j.jobid]
-    # now assemble the dict into a list of tuples ordered by decreasing
-    # job count
-    l = []
-    for k in d.keys():
-        l.append((k, d[k]))
-
-    # sort the list in desc. order of cumulative job duration for the component
-    # v[1] is the list of jobids of a component
-    return sorted(l, key=lambda v: sum([Job[jobid].duration for jobid in v[1]]), reverse=True)
+    return sorted(d.items(), key=lambda part: sum(Job[jobid].duration for jobid in part[1]), reverse=True)
 
 
 def are_jobs_comparable(jobs, matching_keys=None):
@@ -3348,22 +3340,22 @@ def verify_jobs(jobs):
 
 def print_scannable_op_metrics(jobs):
     """
-    Fetches and prints core operation metrics for a list of jobs, 
+    Fetches and prints core operation metrics for a list of jobs,
     split by jobid, op, and op_instance.
     """
     # 1. Fetch all uncompressed tags across the specified jobs
     all_tags = get_job_proc_tags(jobs, fold=False)
-    
+
     # 2. Extract unique pairs of 'op' and 'op_instance'
     combinations = {
-        (t.get('op'), t.get('op_instance')) 
-        for t in all_tags 
+        (t.get('op'), t.get('op_instance'))
+        for t in all_tags
         if 'op' in t and 'op_instance' in t
     }
-    
+
     # 3. Format them back into the list of dictionaries epmt expects
     split_tags = [{'op': op, 'op_instance': inst} for op, inst in combinations]
-    
+
     columns = ['jobid', 'tags', 'num_procs', 'cpu_time', 'duration']
     scannable_df = pd.DataFrame(columns=columns)
     if split_tags:
@@ -3371,5 +3363,5 @@ def print_scannable_op_metrics(jobs):
         if df is not None and not df.empty:
             scannable_df = df[columns]
     print(scannable_df)
-    
+
     return scannable_df

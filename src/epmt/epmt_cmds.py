@@ -9,7 +9,6 @@ from os import environ, makedirs, mkdir, path, getpid, remove, uname
 from socket import gethostname
 from subprocess import run
 from glob import glob
-from sys import stderr
 from json import dumps, loads
 from shutil import copyfile, rmtree, move
 from re import match
@@ -115,6 +114,7 @@ def read_job_metadata(jobdatafile):
 
 
 def write_job_epilog(jobdatafile, metadata):
+    """Write the epilog metadata as a binary pickle."""
     with open(jobdatafile, 'w+b') as file:
         pickle.dump(metadata, file)
         logger.debug("Pickled to %s", jobdatafile)
@@ -184,11 +184,11 @@ def verify_epmt_output_prefix():
         return create_job_dir(str2)
 
     # Test create (or if it exists)
-    if testdir(opf) == False:
+    if testdir(opf) is False:
         retval = False
 
     # Test make a subdir
-    if testdir(opf + "tmp") == False:
+    if testdir(opf + "tmp") is False:
         retval = False
 
     # Test to make sure we can access it
@@ -549,11 +549,11 @@ def setup_vars():
     return jobid, dir, file
 
 def started_metadata_file(filename):
-    # Append .tmp to filename
+    """Return the temporary metadata path used before a job stops."""
     return filename + ".tmp"
 
 def stopped_metadata_file(filename):
-    # what is this?
+    """Return the final metadata path used after a job stops."""
     return filename
 
 
@@ -582,9 +582,8 @@ def epmt_start_job(keep_going=True, other=None):
         if keep_going:
             logger.warning("job is already started, ignoring")
             return True
-        else:
-            logger.error("job is already started")
-            return False
+        logger.error("job is already started")
+        return False
 
     # this means we are calling epmt start after a stop, this is not supported
     if path.exists( stopped_metadata_file( global_metadatafile ) ):
@@ -592,9 +591,8 @@ def epmt_start_job(keep_going=True, other=None):
         if keep_going:
             logger.warning("job is already complete, ignoring")
             return True
-        else:
-            logger.error("job is already complete")
-            return False
+        logger.error("job is already complete")
+        return False
 
     if create_job_dir( global_datadir ) is False:
         return False
@@ -943,6 +941,7 @@ def _papiex_opt_bycpu(o):
 
 # We defer to CPU matches before HOSTNAME matches
 def get_papiex_options(s):
+    """Combine the configured default, host, and CPU instrumentation options."""
     option_h = _papiex_opt_byhost(s)
     option_c = _papiex_opt_bycpu(s)
     option_d = s.papiex_options  # The non-arch specific options
@@ -1660,8 +1659,8 @@ def submit_to_db(inputf, pattern, dry_run=True):
         return (False, 'missing job metadata', ())
 
     logger.info("%d hosts found: %s", len(filedict.keys()), filedict.keys())
-    for h in filedict.keys():
-        logger.info("host %s: %d files to import", h, len(filedict[h]))
+    for host, files in filedict.items():
+        logger.info("host %s: %d files to import", host, len(files))
 
     # empty tuple in return object represents the submit details
     # It's empty because we didn't actually submit anything (dry-run)
@@ -1901,11 +1900,10 @@ def epmt_entrypoint(args):
             return start_daemon(args.foreground,
                                 **daemon_args)
 
-        elif args.stop:
+        if args.stop:
             return stop_daemon()
 
-        else:
-            return print_daemon_status()
+        return print_daemon_status()
 
     # submit does the drop on its own, so here we handle... Ian: why was this sentence never finished??
     if args.command == 'drop':

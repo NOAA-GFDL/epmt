@@ -29,14 +29,17 @@ __version__ = ".".join([str(i) for i in _version]) + ".post"
 
 
 def version():
+    """Return the major, minor, and patch version numbers."""
     return _version
 
 
 def version_str(terse=False):
+    """Return the version string, prefixed with the project name by default."""
     return __version__ if terse else f"EPMT {__version__}"
 
 
 def get_username():
+    """Return the account name for the current process's user ID."""
     return getpwuid(getuid())[0]
 
 
@@ -239,6 +242,7 @@ def run_shell_cmd(*cmd):
 
 
 def cmd_exists(cmd):
+    """Return whether the command is available on the executable search path."""
     if not cmd:
         return False
     from shutil import which
@@ -246,6 +250,7 @@ def cmd_exists(cmd):
 
 
 def safe_rm(f):
+    """Try to unlink a path and report whether it was removed."""
     if not f:
         return False
     try:
@@ -500,16 +505,19 @@ def isString(s):
 
 
 def check_int(s):
+    """Check whether a nonempty string contains digits with an optional sign."""
     if s[0] in ('-', '+'):
         return s[1:].isdigit()
     return s.isdigit()
 
 
 def check_boolean(s):
+    """Recognize the strings 'true' and 'false', ignoring case."""
     return s.upper() in ('TRUE', 'FALSE')
 
 
 def check_none(s):
+    """Recognize the string 'none', ignoring case."""
     return s.upper() in ('NONE')
 
 
@@ -636,12 +644,14 @@ def dict_filter(kvdict, blacklisted_keys, remove_underscores=True):
 
 
 def merge_dicts(x, y):
+    """Merge two dictionaries, letting values from the second take precedence."""
     z = x.copy()   # start with x's keys and values
     z.update(y)    # modifies z with y's keys and values & returns None
     return z
 
 
 def compare_dicts(d1, d2):
+    """Return the added, removed, modified, and unchanged keys from two dictionaries."""
     d1_keys = set(d1.keys())
     d2_keys = set(d2.keys())
     intersect_keys = d1_keys.intersection(d2_keys)
@@ -766,14 +776,13 @@ def check_pid(pid):
         if err.errno == ESRCH:
             # ESRCH == No such process
             return (False, f'No such process (PID: {pid})')
-        elif err.errno == EPERM:
+        if err.errno == EPERM:
             # EPERM clearly means there's a process but we cannot
             # send a signal to it
             return (True, 'Not authorized to send signals to it (EPERM)')
-        else:
-            # According to "man 2 kill" possible error values are
-            # (EINVAL, EPERM, ESRCH)
-            return (True, str(err.errno))
+        # According to "man 2 kill" possible error values are
+        # (EINVAL, EPERM, ESRCH)
+        return (True, str(err.errno))
     return (True, '')
 
 
@@ -1190,7 +1199,7 @@ def csv_probe_format(f):
     if '\t' in s:
         # the second element is a list of CSV column names
         return ('2', s.split('\n')[0].split('\t'))
-    elif ',' in s:
+    if ',' in s:
         # the second element is a list of CSV column names
         return ('1', s.split('\n')[0].split(','))
     # if we reached here, then we don't understand the CSV format
