@@ -10,8 +10,8 @@ import threading
 from sqlalchemy import engine_from_config, text, inspect, MetaData, desc
 from sqlalchemy.engine import make_url
 from sqlalchemy import sql as sqla_sql
-from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base  # pylint: disable=unused-import
-from sqlalchemy.orm.query import Query  # pylint: disable=unused-import
+from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
+from sqlalchemy.orm.query import Query
 
 import epmt.epmt_settings as settings
 from .._config import orm_in_memory as _orm_in_memory
