@@ -1,5 +1,6 @@
 """Tests for job submission, ingestion formats, and post-processing."""
 
+import tarfile
 import unittest
 from glob import glob
 from datetime import datetime
@@ -7,10 +8,11 @@ from datetime import datetime
 
 import epmt.epmt_settings as settings
 import epmt.epmt_query as eq
-from epmt.epmt_cmds import epmt_submit
+from epmt.epmt_cmds import epmt_submit, read_job_metadata_direct
+from epmt.epmt_job import ETL_job_dict
 from epmt.orm.sqlalchemy.models import Job
 from epmt.epmtlib import timing, get_install_root, capture, epmt_logging_init
-from epmt.orm import db_session, setup_db, orm_db_provider
+from epmt.orm import Session, db_session, setup_db, orm_db_provider
 
 from epmt.orm.sqlalchemy.general import orm_get, orm_to_dict
 
@@ -697,6 +699,24 @@ class EPMTSubmit(unittest.TestCase):
         # confirm that the processing went right
         self.assertEqual(len(j.processes), 2)
         self.assertEqual(j.proc_sums['rssmax'], 9952)
+
+    @db_session
+    def test_collated_tsv_rejects_non_file_header(self):
+        """Report an ingest error if a TSV header names an archive directory."""
+        datafile = f'{install_root}/test/data/tsv/collated-tsv-2220.tgz'
+        with tarfile.open(datafile) as archive:
+            with archive.extractfile('./job_metadata') as metadata_file:
+                metadata = read_job_metadata_direct(metadata_file)
+            metadata['job_pl_id'] = 'non-file-header-test'
+            archive.getmember('./perftools.org-papiex-header.tsv').type = tarfile.DIRTYPE
+            try:
+                status, message, _details = ETL_job_dict(
+                    metadata, {'perftools.org': ['./perftools.org-papiex.tsv']},
+                    settings, tarfile=archive)
+            finally:
+                Session.rollback()
+        self.assertFalse(status)
+        self.assertIn('header is not a readable archive member', message)
 
     @db_session
     def test_corrupted_csv(self):

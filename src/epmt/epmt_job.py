@@ -1261,12 +1261,17 @@ def ETL_job_dict(raw_metadata, filedict, settings, tarfile=None):
         fileno = 0
         csv = datetime.now()
         fmt = '1'  # default csv format
+        csv_hdr_flo = None
         header_filename = f"{hostname}-papiex-header.tsv"
         if tarfile:
             logger.debug('checking if tarfile contains CSV v2 files')
             try:
                 csv_hdr_info = tarfile.getmember('./' + header_filename)
                 csv_hdr_flo = tarfile.extractfile(csv_hdr_info)
+                if csv_hdr_flo is None:
+                    msg = f'CSV v2 header is not a readable archive member: {header_filename}'
+                    logger.error(msg)
+                    return (False, msg, ())
                 fmt = '2'
             except KeyError:
                 # that means the header does not exist and we have CSV v1 format
@@ -1297,11 +1302,11 @@ def ETL_job_dict(raw_metadata, filedict, settings, tarfile=None):
         # the collated file
         # metric_names is a comma-separated string
         metric_names = ''
-        if fmt == '2':
+        if csv_hdr_flo is not None:
             from epmt.epmt_convert_csv import OUTPUT_CSV_FIELDS, OUTPUT_CSV_SEP
             # read the header file and get metric names
-            csv_headers = csv_hdr_flo.read()
-            csv_hdr_flo.close()
+            with csv_hdr_flo as header_file:
+                csv_headers = header_file.read()
             # csv headers might be a regular string or a byte stream
             # if it's the latter, then use map to convert it to a list
             # of strings, join and then split to get an array of headers.
