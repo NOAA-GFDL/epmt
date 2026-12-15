@@ -45,21 +45,7 @@ class EPMTDBSchema(unittest.TestCase):
 
     def test_job_serialization_does_not_import_query(self):
         """Serializing an unprocessed job uses the ORM without loading the query API."""
-        run([executable, '-c', """
-import sys
-from epmt import epmt_settings as settings
-
-settings.db_params = {'url': 'sqlite:///:memory:'}
-from epmt.orm import Job, Session, orm_to_dict, setup_db
-
-assert setup_db(settings)
-job = Job(jobid='serialization-test', info_dict={})
-Session.add(job)
-Session.flush()
-orm_to_dict(job, trigger_post_process=False)
-assert not job.is_post_processed
-assert 'epmt.epmt_query' not in sys.modules
-"""], check=True)
+        run([executable, '-m', 'epmt.test._check_orm_serialization'], check=True)
 
     def test_drop_extra_tables_commits(self):
         with TemporaryDirectory(prefix='epmt-schema-') as tmp:
