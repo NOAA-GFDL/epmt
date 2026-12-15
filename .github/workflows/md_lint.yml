@@ -27,5 +27,5 @@ jobs:
         uses: DavidAnson/markdownlint-cli2-action@v25
         with:
           globs: |
-            docs/docs/**/*.md
+            docs/**/*.md
             *.md

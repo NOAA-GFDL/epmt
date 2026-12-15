@@ -55,7 +55,7 @@ OutliersData/*.dir
 
 # Release generated files #
 ######################
-docs/site/*
+/site/
 build/*
 papiex/*
 src/epmt.egg-info/*

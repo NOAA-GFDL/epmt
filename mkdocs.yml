@@ -1,4 +1,8 @@
 site_name: Experiment Performance Management Tool (EPMT)
+docs_dir: docs
+exclude_docs: |
+  /BUILDING.md
+
 theme:
   name: readthedocs
   navigation_depth: 2

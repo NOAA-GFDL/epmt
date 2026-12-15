@@ -60,7 +60,7 @@ clean:
 distclean:
 	@echo "(distclean) whoami: $(shell whoami)"
 	- rm -f settings.py src/dist/*
-	- rm -rf docs/site
+	- rm -rf site
 
 dockerclean:
 	@echo "(dockerclean) whoami: $(shell whoami)"
