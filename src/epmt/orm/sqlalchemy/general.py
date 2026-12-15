@@ -10,23 +10,22 @@ import threading
 from sqlalchemy import engine_from_config, text, inspect, MetaData, desc
 from sqlalchemy.engine import make_url
 from sqlalchemy import sql as sqla_sql
-from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
+from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base  # pylint: disable=unused-import
 from sqlalchemy.orm.query import Query
 
 import epmt.epmt_settings as settings
 from .._config import orm_in_memory as _orm_in_memory
+from ._session import Base, Session, orm_get
 
 logger = getLogger(__name__)
 
 logger.info('sqlalchemy orm selected')
-Base = declarative_base()
 
 # we use this to keep track of db_session nesting since we only
 # want to commit and remove the session when the top of the stack is popped
 thr_data = threading.local()
 thr_data.nestlevel = 0
 thr_data.session = None
-Session = scoped_session(sessionmaker(future=True))
 engine = None
 db_setup_complete = False
 
@@ -176,19 +175,6 @@ def generate_schema_from_models():
             logger.error("Exception(%s): %s", type(e).__name__, str(e).strip())
             return False
     return True
-
-
-def orm_get(model, pk=None, **kwargs):
-    '''
-    example:
-        orm_get(Job, '6355501')
-    or:
-        orm_get(User, name='John.Doe')
-    '''
-    #return Session.query(model).get(pk) if (pk is not None) else Session.query(model).filter_by(**kwargs).one_or_none()
-    if pk is not None:
-        return Session.get(model, pk)
-    return Session.query(model).filter_by(**kwargs).one_or_none()
 
 
 # def orm_get_or_create(model, **kwargs):

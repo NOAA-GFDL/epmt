@@ -13,7 +13,7 @@ from sqlalchemy import Table, Column, String, Integer, ForeignKey, Boolean, Date
 from sqlalchemy.orm import backref, relationship, DeclarativeMeta
 
 import epmt.epmt_settings as settings
-from .general import Base, orm_get
+from ._session import Base, orm_get
 
 # required for flexibility to use both sqlite3 and postgres
 if 'postgres' in settings.db_params.get('url', ''):
