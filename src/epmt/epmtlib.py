@@ -15,8 +15,6 @@ from pwd import getpwuid
 from subprocess import DEVNULL, call
 from time import time
 
-from epmt._paths import get_install_root as _get_install_root
-
 logger = getLogger(__name__)
 
 # semantic version
@@ -1140,7 +1138,12 @@ def docs_module_index(mod, fmt=None):
     return out_str
 
 
-get_install_root = _get_install_root
+def get_install_root():
+    """Return the directory containing the installed epmt package."""
+    # Setuptools loads this module to read __version__ before epmt is importable.
+    from epmt._paths import get_install_root as _get_install_root
+
+    return _get_install_root()
 
 
 def logfn(func):
