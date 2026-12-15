@@ -40,7 +40,7 @@ class EPMTDBSchema(unittest.TestCase):
                 engine.dispose()
 
     def test_mapper_lookup(self):
-        mapper = orm_general.get_mapper(Process.__table__)
+        mapper = orm_general.get_mapper(inspect(Process).local_table)
         self.assertIs(mapper.class_, Process)
 
     @db_session
