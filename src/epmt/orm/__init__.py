@@ -7,7 +7,7 @@ from logging import getLogger
 
 from os import environ
 import epmt.epmt_settings as settings
-from .op import *
+from .op import Operation
 
 if settings.orm == 'sqlalchemy':
     #from .sqlalchemy.general import orm_create, orm_get, setup_db, db_session, orm_raw_sql, orm_dump_schema
