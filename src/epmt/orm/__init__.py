@@ -7,6 +7,7 @@ from logging import getLogger
 
 from os import environ
 import epmt.epmt_settings as settings
+from ._config import orm_in_memory
 from .op import Operation
 
 if settings.orm == 'sqlalchemy':
@@ -89,11 +90,6 @@ def orm_db_provider():
     if 'sqlite' in settings.db_params.get('url', settings.db_params.get('provider')):
         return 'sqlite'
     return settings.db_params.get('provider', 'unknown')
-
-
-def orm_in_memory():
-    """Return whether the configured database is in memory."""
-    return 'memory' in settings.db_params.get('url', settings.db_params.get('provider'))
 
 
 def orm_drop_db():

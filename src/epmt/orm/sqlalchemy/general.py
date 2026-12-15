@@ -14,6 +14,7 @@ from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
 from sqlalchemy.orm.query import Query
 
 import epmt.epmt_settings as settings
+from .._config import orm_in_memory as _orm_in_memory
 
 logger = getLogger(__name__)
 
@@ -127,8 +128,7 @@ def setup_db(settings, drop=False, create=True):
             connection.execute(text('DROP TABLE IF EXISTS alembic_version'))
 
     # migrations won't work with in-memory databases
-    from epmt.orm import orm_in_memory
-    if orm_in_memory():
+    if _orm_in_memory():
         generate_schema_from_models()
     else:
         check_and_apply_migrations()
@@ -690,8 +690,7 @@ def orm_dump_schema(show_attributes=True):
     if show_attributes:
         # we only use the metadata for in-memory databases. For all
         # persistent backends, the migration scripts are the source of truth.
-        from epmt.orm import orm_in_memory
-        if not orm_in_memory():
+        if not _orm_in_memory():
             return alembic_dump_schema()
 
         # alteratively return [t.name for t in Base.metadata.sorted_tables]
