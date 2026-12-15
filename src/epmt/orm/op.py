@@ -21,7 +21,7 @@ class Operation(dict):
     def __init__(self, jobs, tags, exact_tag_only=False, op_duration_method="sum"):
 
         from epmt.epmtlib import tag_from_string, tags_list
-        from .sqlalchemy.general import orm_jobs_col
+        from .sqlalchemy._job_selection import orm_jobs_col
 
         if op_duration_method not in ("sum", "sum-minus-overlap", "finish-minus-start"):
             raise ValueError('op_duration_method must be one of ("sum", "sum-minus-overlap", "finish-minus-start")')
